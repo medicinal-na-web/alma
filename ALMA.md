@@ -363,6 +363,9 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - Quando a Luana voltar ao canal: tirar a `COBERTURA` do painel e do prompt do resumo diário.
 - Cobertura da planilha de prescritores é baixa; é o teto do roteamento por receita.
 - Webhook de produção sem autenticação validada; `moby_mensagens` legível por qualquer usuário do banco.
+- **Consulta longa em `triagem_conversas` para a triagem inteira.** O nó `Seleciona novas conversas` roda `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` a cada 3 min, e o `ALTER` pede trava exclusiva mesmo sem mudar nada. Se uma consulta demorada estiver lendo a tabela, a triagem, o painel e o `Dados de destino` (PCP) ficam na fila atrás dela. Em 28/11, das 15h01 às 15h13, um diagnóstico (subconsultas em `fc_atendimento_atendente` por `chave_cliente`, coluna sem índice) travou tudo. Parar a execução no n8n **não** cancela a consulta no Postgres: foi preciso `pg_cancel_backend`. Diagnóstico pronto: fluxo `ALMA - Diagnostico de travas no Postgres (so leitura, nao envia nada)` (`My2BQT0WIjyVzwy8`, gatilho manual). Sugestão: tirar o `CREATE`/`ALTER` do nó da triagem.
+- Execuções do `BATERIA - Sandbox Monica` guardam o cabeçalho de autenticação da credencial `Autenticacao Integracao Moby` em texto aberto. Trocar a chave e ocultar os dados de execução nesse fluxo.
+- Execução manual pelo conector de fluxo com nó Firebird pode não terminar. Consultas ao ERP só dentro de fluxo agendado.
 
 ---
 
