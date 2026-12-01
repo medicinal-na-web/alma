@@ -40,7 +40,7 @@ Todas com `Authorization: Bearer <token>` e cabeçalho **`tenant: 82b13fb5-e712-
 | `GET /permissoes/api/usuario/operadoresAtivosParaAtendimento?filialId=8527&tenantId=<tenant>` | **todos os vendedores** que aparecem na janela "Transferir", online ou não: `{resultado: [{id, nome, filialId}]}` | testado: 44 operadores |
 | `GET /global/api/usuarioStatus/ListaUsuariosOnline` | só quem está online agora | testado: vazio fora do horário (a tela também recebe vazio) |
 | `POST /atendimentos/api/atendimentoSearch/listar` | achar o atendimento (`atendimentoId`, ObjectId) | testado: 359 abertos em 01/12, ver abaixo |
-| `PUT /atendimentos/api/atendimento/transfereAtendimento/{atendimentoId}` com `{atendenteId, atendenteNome, tenantId}` | transferir | testado só em homologação (21/09); **não ligar em produção sem o "pode transferir" do Ricardo** |
+| `PUT /atendimentos/api/atendimento/transfereAtendimento/{atendimentoId}` com `{atendenteId, atendenteNome, tenantId}` | transferir | **testado em produção em 01/12** (ver abaixo); uso automático só com o "pode transferir" do Ricardo |
 
 ### `atendimentoSearch/listar`
 
@@ -61,6 +61,25 @@ Corpo (JSON), como a tela manda:
 - O resumo dos testes guarda só nomes de campos e contagens; nada de cliente.
 
 O `id` de `operadoresAtivosParaAtendimento` é o `atendenteId` da transferência (a confirmar no primeiro teste em homologação). Os nomes vêm como na tela ("Nicole Betiati", "Luana Macelino"); a ligação com o nome das planilhas e do ERP usa a mesma comparação do painel (`mesmoVend`).
+
+## Teste de transferência em produção (01/12/2026)
+
+Fluxo `ALMA - Teste de transferencia de UM atendimento (nao envia nada)` (`GGYIxMjagNXYSjhw`, gatilho manual, `executar=false` por padrão, sem histórico de execução). Autorizado pelo Ricardo, num atendimento dele mesmo (WhatsApp pessoal, final 4544):
+
+| Passo | Resultado |
+|---|---|
+| Achar o atendimento pelo final do telefone | 1 atendimento, aberto em 19/09 e reaproveitado na mensagem nova; `numeroAtendimento` 003110671318 |
+| Ricardo Alberton → Administrador | `PUT transfereAtendimento` 200, `{resultado: true, sucesso: true}`; a busca seguinte mostrou Administrador |
+| Administrador → Giliarde Carvalho (pedido do Ricardo) | 200, confirmado pela busca |
+
+Aprendizados:
+
+- O `id` de `operadoresAtivosParaAtendimento` é o `atendenteId` da transferência (confirmado).
+- O atendimento do cliente **não é novo a cada conversa**: o mesmo `id` foi reaproveitado de 19/09 a 01/12. Uma mensagem nova volta para o último responsável.
+- `numeroAtendimento` = filial (0031) + número no formato do pedido do ERP (`NRPEDIDO`, ex.: 10671318). Serve para agrupar o painel por atendimento.
+- Códigos de situação vistos (`status:final do statusAtendimentoId`): `4:06b`, `3:070`, `6:06e`, `11:072`, `7:06f`. Para buscar todos os abertos, mandar os ids `…06b` a `…074`.
+- A credencial ainda era a do Ricardo: as transferências do teste aparecem como feitas por ele.
+- A confirmar: se a transferência dispara alguma mensagem automática ao cliente.
 
 ## Próximos passos
 
