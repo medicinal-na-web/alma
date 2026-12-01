@@ -71,13 +71,16 @@ Fluxo `ALMA - Teste de transferencia de UM atendimento (nao envia nada)` (`GGYIx
 | Achar o atendimento pelo final do telefone | 1 atendimento, aberto em 19/09 e reaproveitado na mensagem nova; `numeroAtendimento` 003110671318 |
 | Ricardo Alberton → Administrador | `PUT transfereAtendimento` 200, `{resultado: true, sucesso: true}`; a busca seguinte mostrou Administrador |
 | Administrador → Giliarde Carvalho (pedido do Ricardo) | 200, confirmado pela busca |
+| Atendimento **novo** nº 10706542 ("Teste", situação "Novo", sem responsável) → Giliarde Carvalho | achado pelo filtro `numeroAtendimento: "10706542"`; 200, confirmado pela busca |
 
 Aprendizados:
 
 - O `id` de `operadoresAtivosParaAtendimento` é o `atendenteId` da transferência (confirmado).
-- O atendimento do cliente **não é novo a cada conversa**: o mesmo `id` foi reaproveitado de 19/09 a 01/12. Uma mensagem nova volta para o último responsável.
+- O cliente pode ter **mais de um atendimento aberto**: o antigo (nº 10671318, de 19/09, ainda aberto) e o novo aberto pela mensagem (nº 10706542). A primeira busca por telefone pegou o antigo porque o código da situação "Novo" não estava na lista. Na rotina, escolher o atendimento pela situação "Novo" ou pelo mais recente, nunca só pelo telefone.
 - `numeroAtendimento` = filial (0031) + número no formato do pedido do ERP (`NRPEDIDO`, ex.: 10671318). Serve para agrupar o painel por atendimento.
-- Códigos de situação vistos (`status:final do statusAtendimentoId`): `4:06b`, `3:070`, `6:06e`, `11:072`, `7:06f`. Para buscar todos os abertos, mandar os ids `…06b` a `…074`.
+- Códigos de situação vistos (`status:final do statusAtendimentoId`): **`1:069` = Novo (sem responsável)**, `4:06b`, `3:070`, `6:06e`, `11:072`, `7:06f`. Mandar os ids `68916486e125ccdbeb12f060` a `…07f` cobre todos; ids que não existem são ignorados. Com `statusIds: []` a busca pode travar.
+- O filtro `numeroAtendimento` aceita o número da tela sem o `0031-`.
+- Na tela, a mudança pode só aparecer depois de recarregar (F5).
 - A credencial ainda era a do Ricardo: as transferências do teste aparecem como feitas por ele.
 - A confirmar: se a transferência dispara alguma mensagem automática ao cliente.
 
