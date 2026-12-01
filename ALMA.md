@@ -137,6 +137,7 @@ Cadeias validadas:
 
 - atendente do atendimento: `FC0M000.ID` → `FC0M100.IDPEDIDO` (`CDFILO, NRORC, SERIEO`) → `FC15100` → `CDFUNRE` → `FC08000.NOMEFUN`;
 - produção: `FC0M000` (telefone em `NRDDDFAXWEB`+`NRFAXWEB`) → `FC0M100` → `FC12100` (`NRRQU, SERIER, DTCAD, DTRET`) → `FC12500` (movimentos do PCP) → `FC12540` (etapas).
+- **mensagem do WhatsApp → atendimento → pedido** (validado em 02/10, ver [`docs/projeto-almamelissa/correlacao-mensagens-imagens-orcamentos.md`](docs/projeto-almamelissa/correlacao-mensagens-imagens-orcamentos.md)): `AcompanhamentoId` do evento Moby (o `wamid…`) = `MensagemProvedorId` dentro de `FC0M220.MENSAGEMORIGINAL` → `FC0M220.IDPEDIDO` = `FC0M000.ID` (o atendimento, que nasce com "Um novo atendimento canal WhatsApp foi iniciado") → `FC0M000.NRPEDIDO` (número do pedido, um por atendimento) → `FC0M100.IDPEDIDO` → `NRORC`. O `FC0M220` guarda só cerca de 3 semanas e o wamid fica dentro de um texto JSON, sem índice: ler por faixa de `ID` recente, em fluxo agendado. Atendimento dura em média 3 a 4 dias; 39% sem orçamento. Ainda não implementado: é o caminho para agrupar as conversas do painel por pedido (pedido do Ricardo, 28/11).
 
 Cuidados: o nó Firebird já travou em execuções disparadas por **webhook**; em execuções agendadas funciona. Por isso tudo que a Mônica precisa do ERP é copiado para o Postgres por fluxo agendado, e o Sandbox lê só o Postgres. Consultas sem índice já degradaram o ERP; usar sempre os índices.
 
@@ -365,7 +366,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - Webhook de produção sem autenticação validada; `moby_mensagens` legível por qualquer usuário do banco.
 - **Consulta longa em `triagem_conversas` para a triagem inteira.** O nó `Seleciona novas conversas` roda `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` a cada 3 min, e o `ALTER` pede trava exclusiva mesmo sem mudar nada. Se uma consulta demorada estiver lendo a tabela, a triagem, o painel e o `Dados de destino` (PCP) ficam na fila atrás dela. Em 28/11, das 15h01 às 15h13, um diagnóstico (subconsultas em `fc_atendimento_atendente` por `chave_cliente`, coluna sem índice) travou tudo. Parar a execução no n8n **não** cancela a consulta no Postgres: foi preciso `pg_cancel_backend`. Diagnóstico pronto: fluxo `ALMA - Diagnostico de travas no Postgres (so leitura, nao envia nada)` (`My2BQT0WIjyVzwy8`, gatilho manual). Sugestão: tirar o `CREATE`/`ALTER` do nó da triagem.
 - Execuções do `BATERIA - Sandbox Monica` guardam o cabeçalho de autenticação da credencial `Autenticacao Integracao Moby` em texto aberto. Trocar a chave e ocultar os dados de execução nesse fluxo.
-- Execução manual pelo conector de fluxo com nó Firebird pode não terminar. Consultas ao ERP só dentro de fluxo agendado.
+- Execução manual pelo conector de fluxo com nó Firebird pode não terminar. Consultas ao ERP só dentro de fluxo agendado. **Não cancelar execução que toca o Firebird:** as consultas seguintes travam até reiniciar o n8n (ver [`docs/projeto-almamelissa/firebird-cancelamento-envenena-pool.md`](docs/projeto-almamelissa/firebird-cancelamento-envenena-pool.md)). Em 28/11 a execução `1013460` (diagnóstico com Firebird) foi parada; conferir se o `Dados de destino` continua atualizando `fc_atendimento_atendente` e `pcp_pedido`.
 
 ---
 
@@ -375,7 +376,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - **Acesso ao Firebird a partir do Claude:** foi feito por um servidor MCP (`mcp-firebird`) instalado no MacBook do Ricardo, com o app Claude aberto na rede da farmácia. Uma sessão do Claude Code na nuvem **não** alcança o Firebird; a alternativa é rodar a consulta por um fluxo do n8n com gatilho manual.
 - **Postgres `whatsapp_chats`:** sem acesso direto pelo Claude; sempre via nós Postgres do n8n.
 - **Arquivos de trabalho:** as cópias locais do prompt e do código (`secao0_v196.txt`, `define_atendente_v197.js`, `index.html` do painel) ficaram no ambiente temporário da sessão do claude.ai e **não estarão disponíveis**. Não há nada disso no computador do Ricardo. Primeiro passo sugerido no repositório: exportar do n8n o JSON dos fluxos da seção 2.1, a seção 0 e o código de `Define atendente`.
-- **Documentos do projeto:** 76 documentos em `claude/…` no projeto "AlmaMelissa" do claude.ai; não estão em repositório.
+- **Documentos do projeto:** os 76 documentos do projeto "AlmaMelissa" do claude.ai foram copiados em 01/12/2026 para [`docs/projeto-almamelissa/`](docs/projeto-almamelissa/README.md), com índice. Documentos novos entram no repositório.
 - **Ligado à conta claude.ai do Ricardo:** o artefato do painel, o conector `N8N WHATSMED` e a tarefa agendada do resumo diário.
 - **Planilhas Google:** na conta Google ligada à credencial `Google Sheets account`; não há conector de edição no Claude.
 - Pastas locais, planilhas locais ou arquivos na rede da farmácia: **nenhum** é usado.
