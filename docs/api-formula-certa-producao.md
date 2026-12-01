@@ -39,14 +39,32 @@ Todas com `Authorization: Bearer <token>` e cabeçalho **`tenant: 82b13fb5-e712-
 |---|---|---|
 | `GET /permissoes/api/usuario/operadoresAtivosParaAtendimento?filialId=8527&tenantId=<tenant>` | **todos os vendedores** que aparecem na janela "Transferir", online ou não: `{resultado: [{id, nome, filialId}]}` | testado: 44 operadores |
 | `GET /global/api/usuarioStatus/ListaUsuariosOnline` | só quem está online agora | testado: vazio fora do horário (a tela também recebe vazio) |
-| `POST /atendimentos/api/atendimentoSearch/listar` | achar o atendimento (`atendimentoId`, ObjectId) | falta capturar o corpo da tela |
+| `POST /atendimentos/api/atendimentoSearch/listar` | achar o atendimento (`atendimentoId`, ObjectId) | testado: 359 abertos em 01/12, ver abaixo |
 | `PUT /atendimentos/api/atendimento/transfereAtendimento/{atendimentoId}` com `{atendenteId, atendenteNome, tenantId}` | transferir | testado só em homologação (21/09); **não ligar em produção sem o "pode transferir" do Ricardo** |
+
+### `atendimentoSearch/listar`
+
+Corpo (JSON), como a tela manda:
+
+```json
+{ "atendenteIds": [], "campoOrdenacao": "dataAtualizacao", "canalIds": [8, 10, 6],
+  "dataInicial": "<ISO UTC>", "dataFinal": "<ISO UTC>", "filialOrigemIds": [8527],
+  "naoLidos": false, "numeroAtendimento": "", "ordenacaoAscendente": false,
+  "statusIds": ["68916486e125ccdbeb12f06b", "68916486e125ccdbeb12f06c", "68916486e125ccdbeb12f06d", "…"],
+  "tamanhoPagina": 50, "tenantId": "82b13fb5-e712-4279-bd9b-6a631ded4a9a",
+  "tipoFiltroPeriodo": 1, "tipoStatusEnumIds": [4, 5, 10, 2, 11, 8, 1, 6] }
+```
+
+- Com `statusIds: []` volta vazio; os três ids acima bastaram (a tela manda mais, cortados na captura). A resposta traz `cursor` para a próxima página.
+- Cada atendimento traz: `id` (o `atendimentoId` da transferência), `atendenteId`, `atendenteNome` (vendedor atual), `telefoneCliente`, `dddCliente`, `ddiCliente`, `nomeCliente`, `clienteId`, `numero`, `numeroAtendimento`, `status`, `statusAtendimentoId`, `dataCriacao`, `dataAtualizacao`, `canalEntradaId`, `filialId`, `recebedorId`, `mensagensNaoRespondidas`, `quantidadeTotalPedidos`, `valorTotalPedidos`, `tags`.
+- Ligação com a conversa da triagem: DDD + telefone do cliente. O campo `numeroAtendimento` pode ser o número do pedido que o Ricardo quer usar para agrupar o painel (comparar com `FC0M000.NRPEDIDO`).
+- O resumo dos testes guarda só nomes de campos e contagens; nada de cliente.
 
 O `id` de `operadoresAtivosParaAtendimento` é o `atendenteId` da transferência (a confirmar no primeiro teste em homologação). Os nomes vêm como na tela ("Nicole Betiati", "Luana Macelino"); a ligação com o nome das planilhas e do ERP usa a mesma comparação do painel (`mesmoVend`).
 
 ## Próximos passos
 
 1. Trocar a credencial pelo usuário do robô.
-2. Capturar o corpo do `atendimentoSearch/listar` e achar o atendimento pelo telefone.
+2. Paginar o `listar` (cursor) ou filtrar por `numeroAtendimento` para achar o atendimento de cada conversa.
 3. Fluxo em sombra: para cada conversa classificada pela triagem, registrar atendimento, vendedor de destino e `atendenteId`, sem transferir.
 4. Transferência real só com autorização, começando pelo piloto da Nicole.
