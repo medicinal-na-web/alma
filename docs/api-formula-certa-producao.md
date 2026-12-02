@@ -84,6 +84,30 @@ Aprendizados:
 - A credencial ainda era a do Ricardo: as transferências do teste aparecem como feitas por ele.
 - **A transferência não manda mensagem ao cliente** (conferido pelo Ricardo no WhatsApp dele, 01/12). Na tela, o atendimento apareceu com o Giliarde depois de recarregar.
 
+## Enviar mensagem pelo atendimento (capturado da tela em 02/12/2026)
+
+`POST /atendimentos/api/mensagem`, mesmo login e cabeçalho `tenant`. Corpo que a tela envia (valores de exemplo fictícios):
+
+```json
+{
+  "Remetente": { "id": "<id do número da farmácia>", "identificador": "5544XXXXXXXX", "provedorDescricao": "dialog360" },
+  "assunto": "",
+  "atendenteId": "<id de quem envia>", "atendenteNome": "<nome de quem envia>",
+  "atendimentoId": "<id do atendimento>",
+  "clienteId": 0, "clienteNome": "<nome>", "dddCliente": "44", "ddiCliente": "55",
+  "telefoneCliente": "9XXXXXXXX", "telefoneId": 0,
+  "filialId": 8527, "origem": 2, "statusAtendimentoSugeridoId": null,
+  "tenantId": "82b13fb5-e712-4279-bd9b-6a631ded4a9a",
+  "texto": "<mensagem>", "tipoMensagem": 0
+}
+```
+
+- Quase tudo vem do próprio atendimento devolvido pelo `atendimentoSearch/listar` (`id`, `clienteId`, `nomeCliente`, `dddCliente`, `ddiCliente`, `telefoneCliente`, `telefoneId`, `filialId`).
+- `Remetente` é o número da farmácia por onde o cliente escreveu (`identificador`) e o id interno dele. A conferir: se `Remetente.id` é o `recebedorId` do atendimento.
+- `atendenteId`/`atendenteNome` marcam no histórico quem enviou. Decisão pendente do Ricardo: robô ou o vendedor.
+- Enviar por aqui deixa a mensagem no histórico do atendimento, visível para o vendedor. A API da Mensageria Moby não faz isso.
+- **Envio a cliente só com autorização do Ricardo** (regra 1 do `CLAUDE.md`).
+
 ## Próximos passos
 
 1. Trocar a credencial pelo usuário do robô.
