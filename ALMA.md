@@ -287,6 +287,7 @@ Formato do evento de entrada da Moby: `Canal`, `Tenant`, `Filial`, `De`, `Para`,
 ## 6. Painel da triagem
 
 - **Onde:** artefato privado do Ricardo no claude.ai, "Triagem das novas conversas": `https://claude.ai/artifact/VT5iudKuumMN87insszzcE`. Só abre na conta dele. Editado por mais de uma sessão; ler a versão atual antes de republicar.
+- **Código:** cópia da versão publicada em [`painel/index.html`](painel/index.html) (02/12, versão 13). Os dados das conversas não ficam no código: são lidos ao abrir.
 - **Como lê:** ao abrir, chama pelo conector `N8N WHATSMED` o gatilho `Painel` do fluxo de triagem e lê o nó `Dados do painel` (200 conversas mais recentes).
 - **O que mostra:** por conversa, o que o cliente mandou, a conversa anterior (7 dias), a decisão da triagem com o motivo, a resposta da Mônica em blocos (com as pausas) ao lado do que a farmácia respondeu de verdade, e quem fez o orçamento no ERP. Modo "Quadro de destinos" com resumo por vendedor. Filtros por destino, regra, conferência, avaliação, tipo de conversa e busca.
 - **Avaliação:** "Marcar como avaliada"; caixa "Correção para a Monica" + "Salvar correção"; "Pedir nova resposta" (apaga a memória daquela sessão e refaz). Tudo passa pelo gatilho `Avaliacao`, com corpo `{conversa_id, avaliada, correcao}` ou `{conversa_id, refazer: "uma"}` / `{conversa_id: 0, refazer: "nao_avaliadas"}`.
@@ -324,6 +325,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
 | 01/12 | Transferir a conversa ao vendedor pela API do Fórmula Certa, com login próprio do robô igual ao da tela, sem robô de navegador. Testado em produção em atendimentos do Ricardo; não manda mensagem ao cliente. Uso automático só com o "pode transferir" do Ricardo. Ver [`docs/api-formula-certa-producao.md`](docs/api-formula-certa-producao.md) | mais rápido e estável que navegador; token da Mônica (`get_api_token`) não tinha acesso à API de atendimentos |
+| 02/12 | Botão "Executar em produção" no painel, só para conversas da Nicole: com dois cliques do Ricardo, a Mônica envia a triagem, transfere para a Nicole e, após 1 min 30 s, envia a mensagem no papel dela. Remetente registrado: o robô. Sem limite de tempo; desligado quando a farmácia já respondeu. Uma execução por conversa. Ver [`n8n/execucao-producao/`](n8n/execucao-producao/README.md) | pedido do Ricardo; envio caso a caso, com autorização a cada clique |
 
 ---
 
