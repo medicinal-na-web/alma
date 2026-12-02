@@ -418,12 +418,16 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
   var FONE_TESTE = '4544';
   var confirmando = {};
   var ETAPA = { inicio: 'começando', triagem_enviada: 'triagem enviada', transferido_para_nicole: 'triagem enviada e atendimento passado para a Nicole', concluido_sem_bloco_de_vendedor: 'triagem enviada e atendimento com a Nicole (a resposta não tinha bloco da vendedora)', vendedor_enviado: 'mensagem da vendedora enviada', concluido: 'tudo enviado' };
-  var FALHA = { login_falhou: 'o login do robô falhou', atendimento_nao_encontrado: 'o atendimento do cliente não foi achado no Fórmula Certa', mais_de_um_atendimento_novo: 'há mais de um atendimento novo deste cliente', atendimento_ja_tem_responsavel: 'o atendimento já tem um responsável', remetente_diferente_do_esperado: 'o número da farmácia não confere', vendedora_nao_encontrada: 'a Nicole não está na lista de operadores', responsavel_mudou_antes_do_vendedor: 'alguém assumiu o atendimento durante a pausa; a mensagem da vendedora não foi enviada', sem_texto_da_monica: 'não há texto da Monica', credencial_ainda_e_do_ricardo: 'a credencial do robô ainda está com o usuário do Ricardo; troque antes de enviar a clientes' };
+  var FALHA = { login_falhou: 'o login do robô falhou', atendimento_nao_encontrado: 'o atendimento do cliente não foi achado no Fórmula Certa', mais_de_um_atendimento_novo: 'há mais de um atendimento novo deste cliente', atendimento_ja_tem_responsavel: 'o atendimento já está com um vendedor (não com um Orçamentista)', remetente_diferente_do_esperado: 'o número da farmácia não confere', vendedora_nao_encontrada: 'a Nicole não está na lista de operadores', responsavel_mudou_antes_do_vendedor: 'alguém assumiu o atendimento durante a pausa; a mensagem da vendedora não foi enviada', sem_texto_da_monica: 'não há texto da Monica', credencial_ainda_e_do_ricardo: 'a credencial do robô ainda está com o usuário do Ricardo; troque antes de enviar a clientes' };
   function ehTeste(c) { return String(c.fone4) === FONE_TESTE; }
   function elegivel(c) { return c.situacao === 'classificado' && c.monica && c.monica.texto && (grupoDestino(c) === 'nicole' || ehTeste(c)); }
   function prod(c) {
     if (!elegivel(c) && !c.execucao) return '';
     var id = String(c.conversa_id), e = c.execucao, h = '<div class="prod"><p class="rot">Produção' + (ehTeste(c) ? ' · teste' : '') + '</p>';
+    if (e && e.situacao === 'falhou' && Number(e.enviadas || 0) === 0 && elegivel(c)) {
+      h += '<span class="selo ruim">Parou sem enviar</span><span class="txt">Na tentativa de ' + esc(e.quando || '') + ': ' + esc(FALHA[e.erro] || e.erro || 'erro sem detalhe') + '. Nada foi enviado; pode tentar de novo.</span>';
+      e = null;
+    }
     if (e) {
       if (e.situacao === 'em_andamento') h += '<span class="selo espera">Em andamento</span><span class="txt">Pedida em ' + esc(e.quando || '') + '. Etapa: ' + esc(ETAPA[e.etapa] || e.etapa || 'começando') + '. Leva cerca de 2 minutos; use "Atualizar agora".</span>';
       else if (e.situacao === 'concluido') h += '<span class="selo ok">Executada</span><span class="txt">Em ' + esc(e.quando || '') + ': ' + esc(ETAPA[e.etapa] || e.etapa || '') + ' (' + esc(e.enviadas) + ' mensagens enviadas).</span>';

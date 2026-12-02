@@ -44,7 +44,9 @@ try {
   if (!at) at = cand.slice().sort(function (a, b) { return Date.parse(b.dataAtualizacao) - Date.parse(a.dataAtualizacao); })[0];
   if (!at) throw new Error('atendimento_nao_encontrado');
   out.atendimento_id = at.id; out.numero_atendimento = at.numeroAtendimento; out.status_antes = at.status; out.atendente_antes = at.atendenteNome || null;
-  if (at.atendenteId && Number(at.status) !== 1 && c.modo !== 'teste') throw new Error('atendimento_ja_tem_responsavel');
+  const ehOrcamentista = /^or[\u00e7c]amentista/i.test(String(at.atendenteNome || '').trim());
+  out.estava_com_orcamentista = ehOrcamentista;
+  if (at.atendenteId && Number(at.status) !== 1 && !ehOrcamentista && c.modo !== 'teste') throw new Error('atendimento_ja_tem_responsavel');
   const numEmp = String(c.numero_empresa || '').replace(/\D/g, '');
   const remId = at.recebedorId;
   out.recebedor = remId || null;
