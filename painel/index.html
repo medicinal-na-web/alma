@@ -147,6 +147,11 @@ button.marca[aria-pressed="true"] { background: var(--ok-soft); color: var(--ok)
 .prod .txt { font-size: 13px; color: var(--ink); flex: 1 1 320px; overflow-wrap: anywhere; }
 button.exec { background: var(--accent); color: var(--surface); border-color: var(--accent); font-size: 13px; padding: 6px 14px; }
 button.exec.confirma { background: var(--warn); border-color: var(--warn); }
+.grupo { border: 2px solid var(--accent); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); }
+.grupo > h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.filtros label.caixinha { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.filtros label.caixinha input { min-width: 0; }
+.nat { font-family: var(--font-mono); font-size: 12px; color: var(--ink); }
 footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
 @media (max-width: 860px) {
   .passos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -239,6 +244,7 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
     <label for="f-busca">Buscar
       <input type="search" id="f-busca" placeholder="nome, texto, prescritor...">
     </label>
+    <label class="caixinha" for="f-agrupa"><input type="checkbox" id="f-agrupa"> Agrupar por atendimento (pedido)</label>
     <button type="button" class="sec" id="limpar">Limpar filtros</button>
   </div>
 
@@ -462,7 +468,7 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
     if (tp === 'nova' && th) return false;
     if (tp === 'semhist' && !(th && c.situacao === 'classificado' && !c.monica_viu_hist)) return false;
     if (q) {
-      var tudo = [c.nome, c.texto, c.prescritor_lido, c.destino, c.detalhe, c.resposta && c.resposta.texto, c.monica && c.monica.texto, c.correcao, hist(c).map(function (m) { return m.texto; }).join(' ')].join(' ').toLowerCase();
+      var tudo = [c.nome, c.numero_atendimento, c.texto, c.prescritor_lido, c.destino, c.detalhe, c.resposta && c.resposta.texto, c.monica && c.monica.texto, c.correcao, hist(c).map(function (m) { return m.texto; }).join(' ')].join(' ').toLowerCase();
       if (tudo.indexOf(q) < 0) return false;
     }
     return true;
@@ -475,11 +481,26 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
     if (qd) { quadro(vis); return; }
     if (!todas.length) { el('lista').innerHTML = '<div class="nada">Nenhuma conversa carregada. Clique em "Atualizar agora" para ler as conversas. A leitura começou em ' + esc(dados.desde) + ' e cada conversa aparece cerca de 9 minutos depois da primeira mensagem do cliente.</div>'; return; }
     if (!vis.length) { el('lista').innerHTML = '<div class="nada">Nenhuma conversa com esses filtros.</div>'; return; }
-    el('lista').innerHTML = vis.map(function (c) {
-      return '<article class="conv' + (c.avaliada ? ' vista' : '') + '"><header><strong>' + esc(c.nome) + '</strong><span>' + esc(c.hora) + '</span><span>telefone final ' + esc(c.fone4) + '</span><span>escreveu para o número final ' + esc(c.num) + '</span><span class="esp"></span>' +
+    if (el('f-agrupa').checked) {
+      var grupos = [], idx = {};
+      vis.forEach(function (c) {
+        var k = c.numero_atendimento ? 'n' + c.numero_atendimento : 'c' + c.conversa_id;
+        if (!(k in idx)) { idx[k] = grupos.length; grupos.push({ num: c.numero_atendimento, itens: [] }); }
+        grupos[idx[k]].itens.push(c);
+      });
+      el('lista').innerHTML = grupos.map(function (g) {
+        if (g.itens.length < 2) return cartao(g.itens[0]);
+        return '<section class="grupo"><h3>Atendimento nº ' + esc(numAt(g.num)) + ' · ' + g.itens.length + ' conversas' + (g.itens[0].atendente_atual ? ' · agora com ' + esc(bonito(g.itens[0].atendente_atual)) : '') + '</h3>' + g.itens.map(cartao).join('') + '</section>';
+      }).join('');
+      return;
+    }
+    el('lista').innerHTML = vis.map(cartao).join('');
+  }
+  function numAt(n) { n = String(n || ''); return n.length > 4 ? n.slice(0, 4) + '-' + n.slice(4) : n; }
+  function cartao(c) {
+      return '<article class="conv' + (c.avaliada ? ' vista' : '') + '"><header><strong>' + esc(c.nome) + '</strong><span>' + esc(c.hora) + '</span><span>telefone final ' + esc(c.fone4) + '</span><span>escreveu para o número final ' + esc(c.num) + '</span>' + (c.numero_atendimento ? '<span class="nat">atendimento ' + esc(numAt(c.numero_atendimento)) + (c.atendente_atual ? ' · com ' + esc(bonito(c.atendente_atual)) : '') + '</span>' : '') + '<span class="esp"></span>' +
         '<button type="button" class="marca" data-acao="marcar" data-id="' + esc(c.conversa_id) + '" aria-pressed="' + (c.avaliada ? 'true' : 'false') + '">' + (c.avaliada ? '✓ Avaliada' : 'Marcar como avaliada') + '</button></header>' +
         '<div class="cols">' + colCliente(c) + colTriagem(c) + colDepois(c) + '</div>' + prod(c) + caixa(c) + '</article>';
-    }).join('');
   }
   var modo = 'cartoes', ordem = { k: 'hora', d: -1 };
   function nomeVend(lista, chave) {
@@ -686,7 +707,7 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
     }
   });
 
-  ['f-destino', 'f-regra', 'f-conf', 'f-aval', 'f-vend', 'f-tipo'].forEach(function (id) { el(id).addEventListener('change', desenha); });
+  ['f-destino', 'f-regra', 'f-conf', 'f-aval', 'f-vend', 'f-tipo', 'f-agrupa'].forEach(function (id) { el(id).addEventListener('change', desenha); });
   function mudaModo(m) { modo = m; el('m-cartoes').setAttribute('aria-pressed', m === 'cartoes'); el('m-quadro').setAttribute('aria-pressed', m === 'quadro'); desenha(); }
   el('m-cartoes').addEventListener('click', function () { mudaModo('cartoes'); });
   el('m-quadro').addEventListener('click', function () { mudaModo('quadro'); });
