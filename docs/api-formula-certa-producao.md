@@ -82,7 +82,7 @@ Aprendizados:
 - O filtro `numeroAtendimento` aceita o número da tela sem o `0031-`.
 - Na tela, a mudança pode só aparecer depois de recarregar (F5).
 - A credencial ainda era a do Ricardo: as transferências do teste aparecem como feitas por ele.
-- A confirmar: se a transferência dispara alguma mensagem automática ao cliente.
+- **A transferência não manda mensagem ao cliente** (conferido pelo Ricardo no WhatsApp dele, 01/12). Na tela, o atendimento apareceu com o Giliarde depois de recarregar.
 
 ## Próximos passos
 
