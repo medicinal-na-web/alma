@@ -119,7 +119,7 @@ Aprendizados:
 
 - O status vai como par número + id (o mesmo par que a busca devolve em `status` e `statusAtendimentoId`).
 - `manterAtendente: true` muda o status sem tirar o atendimento do vendedor.
-- Pares vistos até agora: `1` = `…f069` (Novo), `3` = `…f070`, `4` = `…f06b`, `6` = `…f06e`, `7` = `…f06f`, `11` = `…f072`. Nomes de cada status: a confirmar com a lista da tela.
+- Pares vistos até agora: `1` = `…f069` (Novo), `11` = `…f072` (Em revisão atendimento, confirmado pelo Ricardo), `3` = `…f070`, `4` = `…f06b`, `6` = `…f06e`, `7` = `…f06f`. Nomes dos demais: a confirmar com a lista da tela.
 - Ainda não usado em fluxo; mudança de status em produção só com decisão do Ricardo sobre qual status e quando.
 
 ## Próximos passos
