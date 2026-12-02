@@ -68,6 +68,11 @@ try {
   const t = await this.helpers.httpRequest({ method: 'PUT', url: API + '/atendimentos/api/atendimento/transfereAtendimento/' + at.id, headers: H, body: { atendenteId: nic.id, atendenteNome: nic.nome, tenantId: TENANT }, json: true, returnFullResponse: true, timeout: 15000 });
   if (t.statusCode !== 200 || (t.body && t.body.sucesso === false)) throw new Error('transferencia_falhou_' + t.statusCode);
   out.etapa = 'transferido_para_nicole';
+  try {
+    const st = await this.helpers.httpRequest({ method: 'PUT', url: API + '/atendimentos/api/atendimento/atualizarStatus/' + at.id, headers: H, body: { status: 2, statusAtendimentoId: '68916486e125ccdbeb12f06a', manterAtendente: true, tenantId: TENANT }, json: true, returnFullResponse: true, timeout: 15000 });
+    out.status_mudado = st.statusCode === 200 && !(st.body && st.body.sucesso === false);
+    if (!out.status_mudado) out.aviso_status = 'status_nao_mudou_' + st.statusCode;
+  } catch (e) { out.status_mudado = false; out.aviso_status = 'status_nao_mudou: ' + String((e && e.message) || e).slice(0, 120); }
   out.nicole_id = nic.id; out.nicole_nome = nic.nome;
   out.vendedor = vendedor;
   out.at = { id: at.id, numero: String(at.numeroAtendimento || ''), clienteId: at.clienteId, nomeCliente: at.nomeCliente, dddCliente: at.dddCliente, ddiCliente: at.ddiCliente, telefoneCliente: at.telefoneCliente, telefoneId: at.telefoneId };

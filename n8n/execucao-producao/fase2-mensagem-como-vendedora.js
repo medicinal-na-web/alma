@@ -3,7 +3,7 @@ const tok = ((($input.first().json || {}).body) || {}).access_token;
 const API = 'https://api-prod-01.pharmaphusion.com.br';
 const TENANT = '82b13fb5-e712-4279-bd9b-6a631ded4a9a';
 const FILIAL = 8527;
-const out = { conversa_id: s.conversa_id, modo: s.modo, etapa: s.etapa, enviadas: s.enviadas, atendimento_id: s.atendimento_id, numero_atendimento: s.numero_atendimento, status_antes: s.status_antes, atendente_antes: s.atendente_antes, recebedor: s.recebedor, robo_nome: s.robo_nome };
+const out = { conversa_id: s.conversa_id, modo: s.modo, etapa: s.etapa, enviadas: s.enviadas, atendimento_id: s.atendimento_id, numero_atendimento: s.numero_atendimento, status_antes: s.status_antes, atendente_antes: s.atendente_antes, recebedor: s.recebedor, robo_nome: s.robo_nome, status_mudado: s.status_mudado, aviso_status: s.aviso_status };
 const dorme = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 try {
   if (!tok) throw new Error('login_fase2_falhou');
