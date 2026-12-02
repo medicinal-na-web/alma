@@ -108,6 +108,20 @@ Aprendizados:
 - Enviar por aqui deixa a mensagem no histórico do atendimento, visível para o vendedor. A API da Mensageria Moby não faz isso.
 - **Envio a cliente só com autorização do Ricardo** (regra 1 do `CLAUDE.md`).
 
+## Mudar o status do atendimento (capturado da tela em 02/12/2026)
+
+`PUT /atendimentos/api/atendimento/atualizarStatus/{atendimentoId}`, mesmo login e cabeçalho `tenant`. Corpo:
+
+```json
+{ "status": 11, "statusAtendimentoId": "68916486e125ccdbeb12f072", "manterAtendente": true,
+  "tenantId": "82b13fb5-e712-4279-bd9b-6a631ded4a9a", "usuarioId": "<id de quem muda>", "usuarioNome": "<nome de quem muda>" }
+```
+
+- O status vai como par número + id (o mesmo par que a busca devolve em `status` e `statusAtendimentoId`).
+- `manterAtendente: true` muda o status sem tirar o atendimento do vendedor.
+- Pares vistos até agora: `1` = `…f069` (Novo), `3` = `…f070`, `4` = `…f06b`, `6` = `…f06e`, `7` = `…f06f`, `11` = `…f072`. Nomes de cada status: a confirmar com a lista da tela.
+- Ainda não usado em fluxo; mudança de status em produção só com decisão do Ricardo sobre qual status e quando.
+
 ## Próximos passos
 
 1. Trocar a credencial pelo usuário do robô.
