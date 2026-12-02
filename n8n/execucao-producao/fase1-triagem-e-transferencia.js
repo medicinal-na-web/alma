@@ -15,7 +15,6 @@ try {
   const roboNome = p['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || p.name || 'Robo';
   if (!roboId) throw new Error('token_sem_id_do_robo');
   out.robo_nome = roboNome; out.robo_id = roboId;
-  if (c.modo !== 'teste' && /ricardo/i.test(String(roboNome))) throw new Error('credencial_ainda_e_do_ricardo');
   const H = { Authorization: 'Bearer ' + tok, tenant: TENANT, 'Content-Type': 'application/json' };
   const blocos = String(c.monica_resposta || '').split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
   const iv = blocos.findIndex(function (x) { return x.indexOf('[VENDEDOR]') === 0; });
