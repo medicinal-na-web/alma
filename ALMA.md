@@ -323,6 +323,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Regra de prazo depois das 17h, em três faixas | orçamento pode não sair no mesmo dia |
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
+| 01/12 | Transferir a conversa ao vendedor pela API do Fórmula Certa, com login próprio do robô igual ao da tela, sem robô de navegador. Testado em produção em atendimentos do Ricardo; não manda mensagem ao cliente. Uso automático só com o "pode transferir" do Ricardo. Ver [`docs/api-formula-certa-producao.md`](docs/api-formula-certa-producao.md) | mais rápido e estável que navegador; token da Mônica (`get_api_token`) não tinha acesso à API de atendimentos |
 
 ---
 
