@@ -4,7 +4,7 @@ Fluxo n8n `a8cSaRYDngfmo9W9`, criado em 03/12/2026 com a regra definida pelo Ric
 
 Regra (Ricardo, 03/12):
 
-1. Conversa **nova**: mensagem de cliente sem nenhuma mensagem (cliente ou farmácia) daquele cliente para aquele número nas 24 h anteriores. A Mônica age 2 minutos depois da primeira mensagem ([`conversas-novas.sql`](conversas-novas.sql); até 4 por minuto; cada conversa é reservada em `public.monica_producao` e nunca é processada duas vezes).
+1. Conversa **nova**: mensagem de cliente sem nenhuma mensagem (cliente ou farmácia) daquele cliente para aquele número nas 24 h anteriores. A Mônica age entre 2 e 10 minutos depois da primeira mensagem ([`conversas-novas.sql`](conversas-novas.sql); cliente com qualquer mensagem nos 30 dias anteriores é ignorado (`conversa_nos_ultimos_30_dias`, ajuste de 03/12 após a primeira leva pegar pós-venda); até 4 por minuto; cada conversa é reservada em `public.monica_producao` e nunca é processada duas vezes).
 2. [`1-acha-atendimento-e-marca-triagem.js`](1-acha-atendimento-e-marca-triagem.js): acha o atendimento do cliente com status **Novo** no Fórmula Certa (sem responsável ou com um "Orçamentista") e muda o status para **Triagem** (`8`, `6b11641e…7258`).
 3. A Mônica (Sandbox, em sombra) lê o texto e o anexo e define o vendedor: prescritor ou canal das planilhas; o último vendedor só quando o cliente quer repetir fórmula.
 4. [`2-envia-triagem-e-encaminha.js`](2-envia-triagem-e-encaminha.js): envia os blocos da triagem (Mônica se apresentando). Com vendedor identificado: transfere para ele e mantém **Triagem**. Sem vendedor: muda para **Canal Aberto** (`8`, `6b116b27…7a56`) e espera um vendedor assumir.
