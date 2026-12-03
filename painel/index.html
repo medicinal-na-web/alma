@@ -152,6 +152,21 @@ button.exec.confirma { background: var(--warn); border-color: var(--warn); }
 .filtros label.caixinha { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
 .filtros label.caixinha input { min-width: 0; }
 .nat { font-family: var(--font-mono); font-size: 12px; color: var(--ink); }
+.mp { display: flex; flex-direction: column; gap: 10px; }
+.mp .linha-topo { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.mp .interruptor { display: flex; gap: 6px; }
+.mp .interruptor button { background: none; color: var(--accent); border-color: var(--line); font-size: 13px; padding: 6px 12px; }
+.mp .interruptor button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.mp .interruptor button.prod[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); }
+.mp .interruptor button.confirma { background: var(--warn); color: var(--surface); border-color: var(--warn); }
+.mp .estado { font-size: 13px; color: var(--muted); }
+.mp .estado b { color: var(--ink); }
+.mp .lista { display: flex; flex-direction: column; gap: 6px; max-height: 520px; overflow-y: auto; }
+.mp .reg { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 14px; font-size: 13px; }
+.mp .reg .cab { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; color: var(--muted); }
+.mp .reg .cab strong { color: var(--ink); }
+.mp .reg .fala { font-size: 13px; padding: 6px 8px; }
+@media (max-width: 860px) { .mp .reg { grid-template-columns: minmax(0, 1fr); } }
 footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
 @media (max-width: 860px) {
   .passos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -176,6 +191,20 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
       <div class="frescor" id="frescor" role="status" aria-live="polite">Carregando o último retrato...</div>
     </div>
   </div>
+
+  <section class="bloco mp" aria-labelledby="t-mp">
+    <div class="linha-topo">
+      <h2 id="t-mp" style="margin:0">Mônica em produção</h2>
+      <div class="interruptor" role="group" aria-label="Interruptor da Mônica em produção">
+        <button type="button" data-modo="desligado" aria-pressed="false">Desligada</button>
+        <button type="button" data-modo="teste" aria-pressed="false">Só teste (final 4544)</button>
+        <button type="button" data-modo="producao" class="prod" aria-pressed="false">Produção (todos os clientes)</button>
+      </div>
+      <span class="estado" id="mp-estado" role="status">Lendo...</span>
+    </div>
+    <p class="nota" style="margin:0">Ligada, a cada minuto a Mônica pega cada conversa nova (cliente sem mensagens nas 24 h anteriores) 2 minutos depois da primeira mensagem: muda o status para Triagem, identifica o vendedor (prescritor ou canal da planilha, ou o último vendedor quando o cliente quer repetir fórmula), envia a mensagem da triagem e passa para o vendedor (status segue Triagem); depois de 1 min 35 s envia a mensagem no papel do vendedor e muda para Em Atendimento. Sem vendedor identificado: envia a triagem e muda para Canal Aberto. Na dúvida, não envia e aparece aqui como "Dúvida".</p>
+    <div class="lista" id="mp-lista"></div>
+  </section>
 
   <section class="bloco" aria-labelledby="t-regra">
     <h2 id="t-regra">Como a triagem decide, nesta ordem</h2>
@@ -418,6 +447,60 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
       '<button type="button" class="sec" data-acao="refazer" data-id="' + esc(id) + '">Pedir nova resposta</button>' +
       '<span class="st" id="st-' + esc(id) + '" role="status">' + (c.correcao ? 'Correção salva.' : '') + '</span></div></div>';
   }
+  // Mônica em produção (03/12/2026): interruptor e registros da rotina automática.
+  var MP_FLUXO = '9hywilEDbycyMWLN', MP_NO = 'Dados da Monica em producao', mpModo = null, mpConfirma = false;
+  var MP_SIT = { em_andamento: ['espera', 'Em andamento'], concluido: ['ok', 'Concluída'], duvida: ['ruim', 'Dúvida: não enviou'], parou: ['ruim', 'Parou no meio'], ignorada: ['info', 'Ignorada'] };
+  var MP_MOT = { farmacia_ja_respondeu: 'alguém da farmácia já respondeu', sem_texto_nem_anexo: 'mensagem sem texto nem anexo', atendimento_nao_esta_novo: 'o atendimento não está como Novo no Fórmula Certa', atendimento_nao_encontrado: 'atendimento não achado no Fórmula Certa', mais_de_um_atendimento_novo: 'mais de um atendimento novo do cliente', atendimento_ja_tem_responsavel: 'o atendimento já está com um vendedor', monica_falhou: 'a Mônica não respondeu', monica_sem_resposta: 'a Mônica não escreveu resposta', monica_sem_classificacao: 'a Mônica não classificou', vendedor_nao_achado_no_formula_certa: 'o vendedor da planilha não foi achado no Fórmula Certa', vendedor_ambiguo: 'mais de um vendedor com esse nome', alguem_assumiu_durante_a_pausa: 'alguém assumiu durante a pausa; a mensagem do vendedor não foi enviada', login_falhou: 'o login no Fórmula Certa falhou' };
+  var MP_ETAPA = { status_triagem: 'status Triagem', triagem_enviada: 'triagem enviada', canal_aberto: 'triagem enviada e status Canal Aberto', transferido: 'triagem enviada e passado ao vendedor (status Triagem)', vendedor_enviado: 'mensagem do vendedor enviada', concluido: 'concluído: vendedor e Em Atendimento' };
+  function mpDesenha(p) {
+    mpModo = p.modo;
+    [].forEach.call(document.querySelectorAll('.mp .interruptor button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.modo === p.modo)); b.classList.remove('confirma'); if (b.dataset.modo === 'producao') b.textContent = 'Produção (todos os clientes)'; });
+    var h = p.hoje || {}, tot = Object.keys(h).reduce(function (s, k) { return s + h[k]; }, 0);
+    el('mp-estado').innerHTML = 'Agora: <b>' + esc({ desligado: 'desligada', teste: 'só teste', producao: 'em produção' }[p.modo] || p.modo) + '</b> desde ' + esc(p.modo_desde || '') + '. Hoje: ' + tot + ' atendimentos (' + (h.concluido || 0) + ' concluídos, ' + ((h.duvida || 0) + (h.parou || 0)) + ' com dúvida ou parados, ' + (h.ignorada || 0) + ' ignorados).';
+    var regs = p.registros || [];
+    el('mp-lista').innerHTML = regs.length ? regs.map(function (r) {
+      var s = MP_SIT[r.situacao] || ['info', r.situacao];
+      var dest = r.vendedor ? 'Vendedor: <b>' + esc(bonito(r.vendedor)) + '</b>' + (r.regra ? ' (' + esc(r.regra) + ')' : '') : (r.regra === 'fila_geral' ? 'Sem vendedor identificado' : (r.destino ? 'Destino lido: ' + esc(r.destino) : ''));
+      return '<div class="reg"><div class="cab"><strong>' + esc(r.nome) + '</strong><span>' + esc(r.hora) + '</span><span>final ' + esc(r.fone4) + ' → ' + esc(r.num) + '</span>' + (r.numero_atendimento ? '<span class="nat">atendimento ' + esc(numAt(r.numero_atendimento)) + '</span>' : '') + '<span class="selo ' + s[0] + '">' + esc(s[1]) + '</span>' + (r.modo === 'teste' ? '<span class="chip">teste</span>' : '') + '</div>' +
+        '<div><p class="rot">Cliente</p><div class="fala">' + (r.texto ? esc(r.texto) : '<i>só anexo</i>') + '</div>' + (r.anexo_tipo ? '<p class="linha">Anexo: ' + esc(r.anexo_tipo) + '</p>' : '') + '</div>' +
+        '<div><p class="rot">Mônica</p>' + (r.monica ? '<div class="fala mon">' + esc(String(r.monica).replace(/\[VENDEDOR\]\s*/g, '— como o vendedor: ')) + '</div>' : '') + '<p class="linha">' + dest + (r.etapa ? ' · ' + esc(MP_ETAPA[r.etapa] || r.etapa) : '') + ' · ' + esc(r.enviadas || 0) + ' mensagens enviadas' + (r.motivo ? ' · <b>' + esc(MP_MOT[r.motivo] || r.motivo) + '</b>' : '') + (r.aviso ? ' · aviso: ' + esc(r.aviso) : '') + '</p></div></div>';
+    }).join('') : '<div class="nada">Nenhum atendimento da Mônica em produção ainda.</div>';
+  }
+  async function mpLer() {
+    try {
+      var mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
+      if (!mcp) { el('mp-estado').textContent = 'Só funciona com a página aberta dentro do Claude.'; return; }
+      var ini = await mcp.callTool(SERVIDOR, 'execute_workflow', { workflowId: MP_FLUXO, executionMode: 'manual', triggerNodeName: 'Dados' }, { cache: false });
+      var id = (obj(ini.payload) || {}).executionId; if (!id) return;
+      for (var i = 0; i < 8; i++) {
+        await espera(i === 0 ? 900 : 1500);
+        var r = await mcp.callTool(SERVIDOR, 'get_workflow_execution', { workflowId: MP_FLUXO, executionId: String(id), includeData: true, nodeNames: [MP_NO] }, { cache: false });
+        var p2 = obj(r.payload) || {}, st = p2.execution && p2.execution.status;
+        if (st === 'success') { var run = p2.data.resultData.runData[MP_NO]; mpDesenha(obj(run[0].data.main[0][0].json.painel)); return; }
+        if (st === 'error' || st === 'crashed') { el('mp-estado').textContent = 'A leitura falhou no n8n.'; return; }
+      }
+    } catch (e) { el('mp-estado').textContent = 'Não foi possível ler agora' + (e && e.code ? ' (' + e.code + ')' : '') + '.'; }
+  }
+  async function mpMuda(modo) {
+    el('mp-estado').textContent = 'Mudando...';
+    try {
+      var mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
+      if (!mcp) { el('mp-estado').textContent = 'Só funciona com a página aberta dentro do Claude.'; return; }
+      await mcp.callTool(SERVIDOR, 'execute_workflow', { workflowId: MP_FLUXO, executionMode: 'manual', triggerNodeName: 'Controle', inputs: { webhookData: { method: 'POST', body: { modo: modo } } } }, { cache: false });
+      await espera(1500); await mpLer();
+    } catch (e) { el('mp-estado').textContent = 'Não foi possível mudar agora' + (e && e.code ? ' (' + e.code + ')' : '') + '.'; }
+  }
+  document.querySelector('.mp .interruptor').addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('button[data-modo]') : null;
+    if (!b || b.dataset.modo === mpModo) return;
+    if (b.dataset.modo === 'producao' && !mpConfirma) {
+      mpConfirma = true; b.classList.add('confirma'); b.textContent = 'Confirmar: enviar a todos os clientes';
+      setTimeout(function () { if (mpConfirma) { mpConfirma = false; b.classList.remove('confirma'); b.textContent = 'Produção (todos os clientes)'; } }, 15000);
+      return;
+    }
+    mpConfirma = false; mpMuda(b.dataset.modo);
+  });
+
   // Execução em produção (02/12/2026): só conversas da Nicole (ou o telefone de teste do Ricardo), com resposta da Monica
   // e sem resposta humana da farmácia. Cada conversa só pode ser executada uma vez; o fluxo confere tudo de novo.
   var EXEC_FLUXO = 'qF7GGfdljqKUj1jp';
@@ -723,6 +806,8 @@ footer { color: var(--muted); font-size: 12px; max-width: 90ch; }
     desenha();
   });
   el('atualizar').addEventListener('click', atualizar);
+  el('atualizar').addEventListener('click', mpLer);
+  mpLer();
 
   placar(); desenha();
   fetch('triagem.json').then(function (r) { return r.json(); }).then(function (p) { aplica(p, 'retrato'); }).catch(function () {}).then(atualizar);

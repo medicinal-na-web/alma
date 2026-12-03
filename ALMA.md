@@ -329,6 +329,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 02/12 | O botão pode tirar o atendimento de um "Orçamentista NN" (conta usada pela triagem humana, que esta rotina substitui) e passar para a Nicole, desde que ninguém da farmácia tenha escrito ao cliente. Atendimento com vendedor nominal continua bloqueado. Execução que parou sem enviar nada pode ser repetida | 1ª execução real parou porque o atendimento já estava com "Orçamentista 04" |
 | 02/12 | **Primeira execução real bem-sucedida** (atendimento 0031 10706638): 3 mensagens enviadas (triagem e bloco da vendedora), atendimento passou de "Orçamentista 04" para a Nicole, em 2 min 5 s. As mensagens enviadas pela API aparecem no coletor (`moby_mensagens`) como mensagens da farmácia | confirmado pelo Ricardo e pela tabela `triagem_execucao` |
 | 02/12 | Depois de transferir para a Nicole, o botão muda o status do atendimento para "Em Atendimento", mantendo com ela | pedido do Ricardo |
+| 03/12 | **Mônica em produção automática** (fluxo `a8cSaRYDngfmo9W9`): conversa nova → 2 min → status Triagem → vendedor pelas planilhas (ou último vendedor se repetir fórmula) → mensagem da triagem → transfere mantendo Triagem → 1 min 35 s → mensagem como vendedor → Em Atendimento. Sem vendedor: Canal Aberto. Todos os números e vendedores. Na dúvida não envia e relata no painel. Interruptor no painel (desligado / teste / produção). Coletor passa a 1 min | regra e autorização do Ricardo ("podemos colocar em produção") |
 
 ---
 
