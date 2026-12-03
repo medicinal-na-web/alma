@@ -6,7 +6,7 @@ const FILIAL = 8527;
 if (!lista.length) return [{ json: { linhas: '[]', n: 0 } }];
 if (!tok) return [{ json: { linhas: '[]', n: 0, erro: 'login_falhou' } }];
 const H = { Authorization: 'Bearer ' + tok, tenant: TENANT, 'Content-Type': 'application/json' };
-const STATUS = []; for (let i = 0x60; i <= 0x7f; i++) STATUS.push('68916486e125ccdbeb12f0' + i.toString(16));
+const STATUS = []; for (let i = 0x60; i <= 0x7f; i++) STATUS.push('68916486e125ccdbeb12f0' + i.toString(16)); STATUS.push('6b11641e382ec691732a7258');
 const mapa = {};
 let cursor = null, lidos = 0;
 for (let pg = 0; pg < 16; pg++) {

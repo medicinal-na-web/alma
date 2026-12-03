@@ -24,7 +24,7 @@ try {
   out.n_triagem = triagem.length; out.n_vendedor = vendedor.length;
   const fone = String(c.fone_cliente || '').replace(/\D/g, '');
   const ddd = fone.slice(2, 4); const fim8 = fone.slice(-8);
-  const STATUS = []; for (let i = 0x60; i <= 0x7f; i++) STATUS.push('68916486e125ccdbeb12f0' + i.toString(16));
+  const STATUS = []; for (let i = 0x60; i <= 0x7f; i++) STATUS.push('68916486e125ccdbeb12f0' + i.toString(16)); STATUS.push('6b11641e382ec691732a7258');
   let cand = [], cursor = null;
   for (let pg = 0; pg < 8; pg++) {
     const corpo = { atendenteIds: [], campoOrdenacao: 'dataAtualizacao', canalIds: [8, 10, 6], dataInicial: new Date(Date.now() - 30 * 86400000).toISOString(), dataFinal: new Date(Date.now() + 86400000).toISOString(), filialOrigemIds: [FILIAL], naoLidos: false, numeroAtendimento: '', ordenacaoAscendente: false, statusIds: STATUS, tamanhoPagina: 50, tenantId: TENANT, tipoFiltroPeriodo: 1, tipoStatusEnumIds: [4, 5, 10, 2, 11, 8, 1, 6] };

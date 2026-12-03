@@ -8,7 +8,7 @@ const dorme = function (ms) { return new Promise(function (r) { setTimeout(r, ms
 try {
   if (!tok) throw new Error('login_fase2_falhou');
   const H = { Authorization: 'Bearer ' + tok, tenant: TENANT, 'Content-Type': 'application/json' };
-  const STATUS = []; for (let i = 0x60; i <= 0x7f; i++) STATUS.push('68916486e125ccdbeb12f0' + i.toString(16));
+  const STATUS = []; for (let i = 0x60; i <= 0x7f; i++) STATUS.push('68916486e125ccdbeb12f0' + i.toString(16)); STATUS.push('6b11641e382ec691732a7258');
   const helpers = this.helpers;
   const atual = async function () {
     const num = String(s.at.numero).replace(/^0031/, '');
