@@ -4,8 +4,8 @@ prim AS (SELECT DISTINCT ON (m.chave_cliente, m.numero_empresa) m.execucao_id, m
   WHERE cfg.modo IN ('teste', 'producao') AND m.sentido = 'cliente'
     AND m.enviado_em > now() - interval '10 minutes' AND m.enviado_em <= now() - interval '2 minutes'
     AND (cfg.modo = 'producao' OR right(regexp_replace(coalesce(m.fone_cliente, ''), '[^0-9]', '', 'g'), 4) = '4544')
-    AND NOT EXISTS (SELECT 1 FROM public.moby_mensagens p WHERE p.chave_cliente = m.chave_cliente AND p.numero_empresa = m.numero_empresa AND p.enviado_em < m.enviado_em AND p.enviado_em >= m.enviado_em - interval '24 hours')
-    AND NOT EXISTS (SELECT 1 FROM public.monica_producao x WHERE x.chave_cliente = m.chave_cliente AND x.numero_empresa = m.numero_empresa AND x.inicio_em >= m.enviado_em - interval '24 hours')
+    AND NOT EXISTS (SELECT 1 FROM public.moby_mensagens p WHERE p.chave_cliente = m.chave_cliente AND p.numero_empresa = m.numero_empresa AND p.enviado_em < m.enviado_em AND p.enviado_em >= m.enviado_em - CASE WHEN cfg.modo = 'teste' THEN interval '60 minutes' ELSE interval '24 hours' END)
+    AND NOT EXISTS (SELECT 1 FROM public.monica_producao x WHERE x.chave_cliente = m.chave_cliente AND x.numero_empresa = m.numero_empresa AND x.inicio_em >= m.enviado_em - CASE WHEN cfg.modo = 'teste' THEN interval '60 minutes' ELSE interval '24 hours' END)
   ORDER BY m.chave_cliente, m.numero_empresa, m.enviado_em, m.execucao_id),
 novas AS (SELECT * FROM prim ORDER BY enviado_em LIMIT 4),
 det AS (SELECT n.*,
@@ -16,8 +16,8 @@ det AS (SELECT n.*,
   FROM novas n),
 ins AS (INSERT INTO public.monica_producao (conversa_id, chave_cliente, fone_cliente, numero_empresa, nome_cliente, inicio_em, texto_inicial, anexo_tipo, modo, situacao, motivo, evento)
   SELECT d.execucao_id, d.chave_cliente, d.fone_cliente, d.numero_empresa, d.nome_cliente, d.enviado_em, left(d.texto_lote, 1000), d.anexo->>'Tipo', (SELECT modo FROM cfg),
-    CASE WHEN d.farm THEN 'ignorada' WHEN d.hist THEN 'ignorada' WHEN coalesce(d.texto_lote, '') = '' AND d.anexo IS NULL THEN 'ignorada' ELSE 'em_andamento' END,
-    CASE WHEN d.farm THEN 'farmacia_ja_respondeu' WHEN d.hist THEN 'conversa_nos_ultimos_30_dias' WHEN coalesce(d.texto_lote, '') = '' AND d.anexo IS NULL THEN 'sem_texto_nem_anexo' END,
+    CASE WHEN d.farm THEN 'ignorada' WHEN d.hist AND (SELECT modo FROM cfg) = 'producao' THEN 'ignorada' WHEN coalesce(d.texto_lote, '') = '' AND d.anexo IS NULL THEN 'ignorada' ELSE 'em_andamento' END,
+    CASE WHEN d.farm THEN 'farmacia_ja_respondeu' WHEN d.hist AND (SELECT modo FROM cfg) = 'producao' THEN 'conversa_nos_ultimos_30_dias' WHEN coalesce(d.texto_lote, '') = '' AND d.anexo IS NULL THEN 'sem_texto_nem_anexo' END,
     (d.bruto - 'Anexos') || jsonb_build_object('Texto', coalesce(d.texto_lote, ''), 'Sombra', true, 'AvaliaTudo', true) || CASE WHEN d.anexo IS NOT NULL THEN jsonb_build_object('Anexos', jsonb_build_array(d.anexo)) ELSE jsonb_build_object('Anexos', '[]'::jsonb) END
   FROM det d ON CONFLICT (conversa_id) DO NOTHING RETURNING conversa_id, fone_cliente, numero_empresa, situacao, evento)
 SELECT conversa_id, fone_cliente, numero_empresa, evento FROM ins WHERE situacao = 'em_andamento'

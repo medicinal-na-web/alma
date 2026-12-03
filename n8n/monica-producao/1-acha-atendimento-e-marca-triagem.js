@@ -14,8 +14,8 @@ const saida = [];
 let lista = null;
 async function listar() {
   let todos = [], cursor = null;
-  for (let pg = 0; pg < 6; pg++) {
-    const corpo = { atendenteIds: [], campoOrdenacao: 'dataAtualizacao', canalIds: [8, 10, 6], dataInicial: new Date(Date.now() - 1 * 86400000).toISOString(), dataFinal: new Date(Date.now() + 86400000).toISOString(), filialOrigemIds: [FILIAL], naoLidos: false, numeroAtendimento: '', ordenacaoAscendente: false, statusIds: STATUS, tamanhoPagina: 50, tenantId: TENANT, tipoFiltroPeriodo: 1, tipoStatusEnumIds: [4, 5, 10, 2, 11, 8, 1, 6] };
+  for (let pg = 0; pg < 2; pg++) {
+    const corpo = { atendenteIds: [], campoOrdenacao: 'dataAtualizacao', canalIds: [8, 10, 6], dataInicial: new Date(Date.now() - 1 * 86400000).toISOString(), dataFinal: new Date(Date.now() + 86400000).toISOString(), filialOrigemIds: [FILIAL], naoLidos: false, numeroAtendimento: '', ordenacaoAscendente: false, statusIds: ['68916486e125ccdbeb12f069'], tamanhoPagina: 50, tenantId: TENANT, tipoFiltroPeriodo: 1, tipoStatusEnumIds: [4, 5, 10, 2, 11, 8, 1, 6] };
     if (cursor) corpo.cursor = cursor;
     const r = await helpers.httpRequest({ method: 'POST', url: API + '/atendimentos/api/atendimentoSearch/listar', headers: H, body: corpo, json: true, timeout: 40000 });
     const d = (r && r.resultado && r.resultado.data) || [];
@@ -34,7 +34,7 @@ for (const c of conversas) {
     const f = String(c.fone_cliente || '').replace(/\D/g, '');
     const cand = lista.filter(function (a, i) { return String(a.dddCliente) === f.slice(2, 4) && String(a.telefoneCliente || '').replace(/\D/g, '').slice(-8) === f.slice(-8) && lista.findIndex(function (b) { return b.id === a.id; }) === i; });
     const novos = cand.filter(function (a) { return Number(a.status) === 1; });
-    if (novos.length !== 1) { o.motivo = novos.length ? 'mais_de_um_atendimento_novo' : (cand.length ? 'atendimento_nao_esta_novo' : 'atendimento_nao_encontrado'); throw new Error(o.motivo); }
+    if (novos.length !== 1) { o.motivo = novos.length ? 'mais_de_um_atendimento_novo' : 'atendimento_novo_nao_encontrado'; throw new Error(o.motivo); }
     const at = novos[0];
     if (at.atendenteId && !/^or[çc]amentista/i.test(String(at.atendenteNome || ''))) { o.motivo = 'atendimento_ja_tem_responsavel'; throw new Error(o.motivo); }
     o.at = { id: at.id, numero: String(at.numeroAtendimento || ''), clienteId: at.clienteId, nomeCliente: at.nomeCliente, dddCliente: at.dddCliente, ddiCliente: at.ddiCliente, telefoneCliente: at.telefoneCliente, telefoneId: at.telefoneId, recebedorId: at.recebedorId };
