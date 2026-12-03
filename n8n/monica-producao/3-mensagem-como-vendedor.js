@@ -19,7 +19,7 @@ for (const s of itens) {
     if (!tok) throw new Error('login_fase2_falhou');
     const num = String(x.at.numero).replace(/^0031/, '');
     const corpo = { atendenteIds: [], campoOrdenacao: 'dataAtualizacao', canalIds: [8, 10, 6], dataInicial: new Date(Date.now() - 30 * 86400000).toISOString(), dataFinal: new Date(Date.now() + 86400000).toISOString(), filialOrigemIds: [FILIAL], naoLidos: false, numeroAtendimento: num, ordenacaoAscendente: false, statusIds: STATUS, tamanhoPagina: 50, tenantId: TENANT, tipoFiltroPeriodo: 1, tipoStatusEnumIds: [4, 5, 10, 2, 11, 8, 1, 6] };
-    const r = await helpers.httpRequest({ method: 'POST', url: API + '/atendimentos/api/atendimentoSearch/listar', headers: H, body: corpo, json: true, timeout: 15000 });
+    const r = await helpers.httpRequest({ method: 'POST', url: API + '/atendimentos/api/atendimentoSearch/listar', headers: H, body: corpo, json: true, timeout: 40000 });
     const a1 = ((r && r.resultado && r.resultado.data) || []).filter(function (a) { return a.id === x.at.id; })[0];
     if (!a1) throw new Error('atendimento_sumiu_da_busca');
     if (a1.atendenteId !== x.vendId) throw new Error('alguem_assumiu_durante_a_pausa');
