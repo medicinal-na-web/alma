@@ -139,3 +139,127 @@ Camila (50%), Bruna Miranda (54%), Yasmin (50%) e Graciele (40%) têm muitas con
 4. **Meta de 1ª resposta**, por exemplo 80% em até 10 min no horário comercial. Hoje só Thais, Raphael e Maria Eduarda chegam perto.
 5. **Padronizar a apresentação** com o nome do vendedor e **juntar mensagens picadas**, porque menos notificações dão uma leitura melhor para o cliente.
 6. **Medir a conversão** por vendedor no ERP antes de mexer na política de desconto.
+
+---
+
+# Parte 2: comportamento depois do envio do orçamento
+
+Mesmo fluxo (`12KA6GFaZZfJi27X`), consulta "pós-orçamento". Só agregados.
+
+## 6. Como foi medido
+
+- **Orçamento enviado:** mensagem da farmácia com "Segue o orçamento/a proposta" ou o link automático "Acesse o link para visualizar os dados do seu orçamento". Envios repetidos ao mesmo cliente em menos de 48 h contam como um orçamento só. Foram **2.994 orçamentos** de 23/11 a 01/12, cada um acompanhado por **72 h**.
+- **Reação do cliente:** primeiras mensagens do cliente nos 30 min depois que ele volta a falar, classificadas por palavras-chave:
+  - **preço/pagamento:** "caro", "desconto", "valor", "parcela", "pix"…
+  - **aceite:** "pode fazer", "quero", "fechado"…
+  - **adiar:** "vou pensar", "depois", "te retorno"…
+  - **dúvida:** tem "?".
+  - **outro:** o resto.
+- **Follow-up:** mensagem humana do vendedor mais de 1 h depois do orçamento e **antes** de o cliente responder. Mensagens automáticas não contam.
+- **Vendedor:** quem fez o orçamento no ERP entre 12 h antes e 1 h depois do envio. Sem orçamento no ERP, vale a apresentação na conversa.
+- **Limite:** vendedores que não usam essas frases ao mandar o orçamento ficam subcontados. A Luana, por exemplo, tem 287 conversas e só 62 orçamentos detectados; a Camila, 22. O "sinal de fechamento" ("pedido confirmado", "comprovante", "paguei"…) depende do modelo de mensagem de cada um e **não serve para comparar vendedores**.
+
+## 7. Visão geral
+
+**O cliente responde rápido ou não responde mais.**
+
+| Resposta do cliente ao orçamento | Orçamentos | % |
+|---|---|---|
+| em até 1 h | 1.742 | 58% |
+| em até 4 h | 2.130 | 71% |
+| em até 24 h | 2.394 | 80% |
+| em até 72 h | 2.515 | 84% |
+| **não respondeu em 72 h** | **479** | **16%** |
+
+**Reação do cliente:**
+
+| Reação | Orçamentos | % |
+|---|---|---|
+| preço/pagamento | 694 | 23% |
+| aceite | 511 | 17% |
+| dúvida | 422 | 14% |
+| adiar | 106 | 4% |
+| áudio | 58 | 2% |
+| outro | 724 | 24% |
+| sem resposta | 479 | 16% |
+
+**O que o vendedor faz em cada caso:**
+
+| Reação do cliente | Vendedor responde em (mediana) | Vendedor negocia | Manda link de pagamento |
+|---|---|---|---|
+| **aceite** | **30 min** | 23% | **59%** |
+| preço/pagamento | 23 min | **42%** | 52% |
+| adiar | 12 min | 42% | 26% |
+| dúvida | 39 min | 22% | 41% |
+| outro | 47 min | 21% | 33% |
+
+- **O cliente que diz "pode fazer" espera, na mediana, 30 min pela resposta.** É o momento de maior intenção de compra e não tem prioridade. Em 41% dos aceites não há link de pagamento nas 72 h seguintes. Parte disso pode ser o fluxo automático "pedido aguardando aprovação", mas vale conferir.
+- **A objeção de preço não recebe proposta em 58% dos casos.** O vendedor responde, mas não oferece condição.
+
+**Pouco follow-up, e tardio.**
+
+| Indicador | Valor |
+|---|---|
+| Orçamentos em que o vendedor voltou a procurar o cliente antes de ele responder | 437 (15%) |
+| ...entre 1 e 4 h depois do orçamento | 188 |
+| ...entre 4 e 24 h | 197 |
+| ...entre 24 e 72 h | 52 |
+| Cliente em silêncio 4 h depois do orçamento | 864 |
+| ...e o vendedor não procurou nas 72 h seguintes | **586 (68%)** |
+
+**O follow-up parece funcionar.** Dos clientes em silêncio por 4 h, **56%** voltaram a falar quando o vendedor os procurou, contra **39%** quando ninguém procurou (155/278 contra 230/586). É correlação, não prova: o vendedor pode escolher procurar os clientes mais promissores.
+
+**Como é o primeiro follow-up:** o mais usado é "Olá! Estou entrando em contato para informar que conseguimos um valor…" (93 vezes). Ou seja, a retomada já começa com desconto. Em seguida vêm "Vamos prosseguir com o pedido?" (cerca de 50) e "Conseguiu analisar a proposta?" (cerca de 17).
+
+## 8. Por vendedor (orçamentos identificados no ERP, n ≥ 20)
+
+Legenda das colunas:
+
+- **Cliente respondeu:** cliente respondeu em até 72 h.
+- **Vendedor procurou:** o vendedor voltou a procurar o cliente antes da resposta.
+- **Silêncio sem procura:** dos clientes que não responderam, quantos o vendedor não voltou a procurar.
+- **Responde à reação (min):** mediana do tempo até o vendedor responder à primeira reação do cliente.
+- **Negocia se preço:** vendedor negocia quando o cliente reclama do preço.
+- **Usa áudio:** vendedor mandou áudio depois do orçamento.
+
+| Vendedor | Orç. | Cliente respondeu | Vendedor procurou | Silêncio sem procura | Responde à reação (min) | Negocia se preço | Link de pagamento | Usa áudio |
+|---|---|---|---|---|---|---|---|---|
+| Matheus Franco | 118 | 82% | **3%** | 95% | 52 | 52% | 39% | 4% |
+| Nicole Betiati | 108 | 95% | **2%** | 100% | 55 | 28% | **79%** | 2% |
+| Ariadine Figueiredo | 95 | 91% | 6% | 56% | **68** | **10%** | 32% | 10% |
+| João Couto | 93 | **60%** | 19% | 78% | 18 | 33% | 27% | 7% |
+| Arilton (Júnior) | 83 | 86% | 4% | 83% | 35 | 29% | 58% | 1% |
+| Maria Carolina | 72 | 86% | 10% | 60% | 13 | 50% | 50% | 0% |
+| Luana Macelino | 62 | 90% | **31%** | **0%** | **103** | 30% | 19% | **37%** |
+| Angel Silva | 51 | 90% | 24% | 40% | **5** | **73%** | 2% | 0% |
+| Maria Amélia | 39 | 90% | 23% | 0% | 20 | 46% | 18% | 13% |
+| Nathan Branco | 36 | 83% | 14% | 50% | 25 | 43% | 33% | 0% |
+| Marcela Silva | 31 | 94% | 19% | 0% | 22 | 67% | 26% | 0% |
+| Thais Santiago | 28 | 82% | 21% | 60% | **5** | 40% | 21% | 0% |
+| Neyriane Silva | 26 | 85% | 15% | 75% | 18 | 50% | 27% | 0% |
+| Maria Eduarda | 24 | 96% | 17% | 100% | **4** | 0% | 33% | **46%** |
+| Camila Camurci | 22 | **14%** | 9% | 90% | 119 | 0% | 0% | 5% |
+
+Vendedores identificados só pela apresentação seguem o mesmo padrão:
+
+- **Matheus:** 204 orçamentos, procurou o cliente em 5%, 91% dos silêncios sem procura.
+- **Júnior:** 215 orçamentos, procurou em 12%, primeiro follow-up só **35 h** depois.
+- **Nicole:** 135 orçamentos, procurou em 4%.
+- **Ariadine:** 152 orçamentos, procurou em 18%.
+
+## 9. Leitura
+
+1. **As carteiras grandes não voltam a procurar o cliente.** Matheus Franco, Nicole e Júnior somam mais de 800 orçamentos no período e procuram o cliente silencioso em 2% a 12% dos casos. Os silêncios são poucos (5% a 18% dos orçamentos), mas, nesse volume, são dezenas de clientes por semana.
+2. **A exceção é a Luana.** É a que mais procura (31%, nenhum silêncio sem procura) e a que mais usa áudio (37%), mas é a mais lenta para responder quando o cliente reage (103 min).
+3. **Resposta rápida à reação:** Angel, Thais, Maria Eduarda e Raphael respondem em até 5 min. Ariadine, Nicole, Matheus Franco e Luana levam de 52 a 103 min.
+4. **Objeção de preço:** Angel (73%) e Marcela (67%) contra-propõem. Ariadine (10%) e Maria Eduarda (0%) quase nunca.
+5. **João Couto tem só 60% de resposta dos clientes**, a menor entre os vendedores com volume. Vale olhar o formato do orçamento dele.
+6. **Camila (14% de resposta, sem link, sem negociação)** tem poucos orçamentos detectados. Provavelmente envia o orçamento com outra frase ou por outro canal. Conferir antes de concluir.
+
+## 10. Sugestões
+
+1. **Prioridade para o aceite:** cliente que disse "pode fazer" deve receber resposta e link em minutos. Esse é o ganho mais imediato.
+2. **Cadência de follow-up:** por exemplo, 4 h e 24 h depois do orçamento sem resposta, começando pela dúvida ("Conseguiu ver a proposta? Ficou alguma dúvida?") e deixando o "conseguimos um valor" para o segundo toque, para não dar desconto a quem compraria sem ele.
+3. **Roteiro para objeção de preço:** hoje 58% das objeções ficam sem proposta. Definir a margem de negociação por vendedor.
+4. **Candidato a automação:** o follow-up de 4 h/24 h é rotineiro e repetitivo, adequado para a Mônica ou um lembrete automático, com o vendedor assumindo na resposta.
+5. **Medir a conversão no ERP** (orçamento → pedido pago) para validar o efeito do follow-up e da negociação.
