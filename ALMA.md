@@ -322,7 +322,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Regra de prazo depois das 17h, em três faixas | orçamento pode não sair no mesmo dia |
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
-| 05/12 | Farmacovigilância (busca ativa de reações adversas, primeira compra de minoxidil oral) envia pelo 554484014552, 15 dias após a retirada, com link para formulário; reaproveita `recompra_ciclo`. Fluxo `FARMACOVIGILANCIA - Busca ativa Minoxidil oral` (`qc77hpVQBvLHgwRV`), inativo e simulado. Ver `MedicinalnaWeb/farmacovigilancia` | regra sanitária; 4552 é o número menos usado no atendimento (~7 clientes/dia de 21/11 a 05/12; 4719 é o de maior volume, ~240 clientes/dia) |
+| 05/12 | Farmacovigilância (busca ativa de reações adversas, primeira compra de minoxidil oral) envia pelo número da Medicinal com que o cliente fez o pedido (padrão 554484014552), 20 dias após a retirada, com link para formulário. **Atenção: as respostas caem nos números de atendimento e na triagem da Mônica**; reaproveita `recompra_ciclo`. Fluxo `FARMACOVIGILANCIA - Busca ativa Minoxidil oral` (`qc77hpVQBvLHgwRV`), inativo e simulado. Ver `MedicinalnaWeb/farmacovigilancia` | regra sanitária; 4552 é o número menos usado no atendimento (~7 clientes/dia de 21/11 a 05/12; 4719 é o de maior volume, ~240 clientes/dia) |
 
 ---
 
