@@ -60,6 +60,7 @@ Atenção de segurança no `HOMOLOGACAO - PRINCIPAL`: há um token de verificaç
 | `HOMOLOGACAO - Debounce Imagens` / `Polling Chatwoot ID` / `Criacao Primeiro Chat` / `Envio Mensagem Agente Chatwoot` / `Envio Imagem Chatwoot` | `1A1gI7x1bYARg4Kj` / `KBbxJQmqVXiYjoBp` / `k9zhEokiV6V2B5hH` / `8gKJDAfPOKZER19S` / `BkHA19PIrNpbcfbU` | a confirmar | subfluxos do PRINCIPAL (Chatwoot) |
 | `ALMA - Cria tabelas do coletor e da sombra (uma vez, inativo)` | `kOREoWMNoSoO0vVI` | não | criação inicial de tabelas |
 | `ALMA - Explorador Postgres (somente leitura, inativo)` | `g2wC36kfSokVfFJG` | não | consultas de leitura manuais |
+| `ALMA - Analise do comportamento dos vendedores (so leitura, nao envia nada)` | `12KA6GFaZZfJi27X` | não | gatilho manual; métricas agregadas por vendedor (`moby_mensagens` × `fc_atendimento_atendente`). Resultado em [docs/analise-comportamento-vendedores-2026-12-05.md](docs/analise-comportamento-vendedores-2026-12-05.md) |
 | `BATERIA - Replay Monica (copia do PRINCIPAL, sem envio)` | `o6M5zxIJbonTQOnS` | não | baterias antigas |
 | `Site Medicinal - Teste envio Fagron producao ...` (vários) | `lmJXpIWOtuFZFZVr`, `GoOaVcDsJaVT4GkJ`, `ZN3q5oLKqSqNMkMH` e outros | não | testes manuais de login e envio pela Mensageria de **produção** (de outra frente). São a única referência do endpoint de produção |
 | `RECOMPRA - Disparo dos lembretes (Moby 8401-4552)` | `ou9sSIqik8Xf6ZNz` | não | modo `simulado`; URL de envio vazia. Ver seção 10 |
