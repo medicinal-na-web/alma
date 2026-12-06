@@ -1,4 +1,4 @@
-WITH cfg AS (SELECT coalesce((SELECT valor FROM public.monica_config WHERE chave = 'modo'), 'desligado') AS modo),
+WITH cfg AS (SELECT CASE WHEN EXISTS (SELECT 1 FROM public.monica_config WHERE chave = 'fc_pausa_ate' AND valor::timestamptz > now()) THEN 'pausa_formula_certa' ELSE coalesce((SELECT valor FROM public.monica_config WHERE chave = 'modo'), 'desligado') END AS modo),
 prim AS (SELECT DISTINCT ON (m.chave_cliente, m.numero_empresa) m.execucao_id, m.chave_cliente, m.fone_cliente, m.numero_empresa, m.nome_cliente, m.enviado_em, m.bruto
   FROM public.moby_mensagens m, cfg
   WHERE cfg.modo IN ('teste', 'producao') AND m.sentido = 'cliente'
@@ -7,7 +7,7 @@ prim AS (SELECT DISTINCT ON (m.chave_cliente, m.numero_empresa) m.execucao_id, m
     AND NOT EXISTS (SELECT 1 FROM public.moby_mensagens p WHERE p.chave_cliente = m.chave_cliente AND p.numero_empresa = m.numero_empresa AND p.enviado_em < m.enviado_em AND p.enviado_em >= m.enviado_em - CASE WHEN cfg.modo = 'teste' THEN interval '60 minutes' ELSE interval '24 hours' END)
     AND NOT EXISTS (SELECT 1 FROM public.monica_producao x WHERE x.chave_cliente = m.chave_cliente AND x.numero_empresa = m.numero_empresa AND x.inicio_em >= m.enviado_em - CASE WHEN cfg.modo = 'teste' THEN interval '60 minutes' ELSE interval '24 hours' END)
   ORDER BY m.chave_cliente, m.numero_empresa, m.enviado_em, m.execucao_id),
-novas AS (SELECT * FROM prim ORDER BY enviado_em LIMIT 4),
+novas AS (SELECT * FROM prim ORDER BY enviado_em LIMIT 2),
 det AS (SELECT n.*,
   (SELECT string_agg(nullif(btrim(x.texto), ''), chr(10) ORDER BY x.enviado_em, x.execucao_id) FROM public.moby_mensagens x WHERE x.chave_cliente = n.chave_cliente AND x.numero_empresa = n.numero_empresa AND x.sentido = 'cliente' AND x.enviado_em >= n.enviado_em) AS texto_lote,
   (SELECT jsonb_path_query_first(jsonb_agg(x.bruto->'Anexos' ORDER BY x.enviado_em, x.execucao_id), '$[*][*] ? (@.Tipo == "Imagem" || @.Tipo == "Audio" || @.Tipo == "Arquivo")') FROM public.moby_mensagens x WHERE x.chave_cliente = n.chave_cliente AND x.numero_empresa = n.numero_empresa AND x.sentido = 'cliente' AND x.enviado_em >= n.enviado_em AND jsonb_typeof(x.bruto->'Anexos') = 'array') AS anexo,

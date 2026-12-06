@@ -358,7 +358,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - B.O. e EM CANCEL no PCP (hoje contam como "em produção").
 - Os 30 dias do critério da data prometida.
 
-- **Regras de carga** ([docs/regras-de-carga.md](docs/regras-de-carga.md), 06/12): proposta para não sobrecarregar o Fórmula Certa, o Firebird e o Postgres; aguarda aprovação do Ricardo. Disjuntor, registro de chamadas e pausa entre chamadas ainda a implementar.
+- **Regras de carga** ([docs/regras-de-carga.md](docs/regras-de-carga.md), 06/12): aprovadas em 06/12; disjuntor, registro de chamadas (`fc_chamadas`) e 1 s entre chamadas já estão na Mônica em produção. Faltam: tirar o `CREATE/ALTER` da triagem e aplicar as regras ao botão `qF7GGfdljqKUj1jp` e ao número do atendimento antes de religá-los.
 
 ### 8.3 Problemas conhecidos
 
