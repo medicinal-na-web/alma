@@ -122,6 +122,8 @@ Aprendizados:
 - `manterAtendente: true` muda o status sem tirar o atendimento do vendedor.
 - Pares encontrados em 1.000 atendimentos (02/12): `1` = `…f069` (Novo, 31), `2` = `…f06a` (**Em Atendimento**, confirmado na tela pelo Ricardo, 221), `3` = `…f070` (494), `4` = `…f06b` (191), `6` = `…f06e` (19), `7` = `…f06f` (1), `11` = `…f072` (Em revisão atendimento, confirmado pelo Ricardo, 43).
 - **Status `8` = `6b11641e382ec691732a7258` (Triagem)**, criado pela farmácia em 03/12 para as conversas que passam pela triagem da Mônica. O código está fora da faixa `…f060`–`…f07f`: as buscas precisam incluí-lo explicitamente, senão esses atendimentos não aparecem. Incluído nos fluxos de execução e de número do atendimento em 03/12. Nomes de 3, 4, 6 e 7: a confirmar com a lista da tela.
+- **Status `8` = `6b116b27382ec691732a7a56` (Canal Aberto)**, usado pela Mônica quando não há vendedor.
+- **Status `8` = `6ae1dfef0239f911f12f5e8e` (Pagamento 1)**, capturado da tela em 14/12 (`manterAtendente: true`). Na tela aparece como etiqueta verde no cartão, mas é um status. Será usado na regra do link de pagamento (Mônica confirma os últimos dígitos do CPF e muda para Pagamento 1).
 - Ainda não usado em fluxo; mudança de status em produção só com decisão do Ricardo sobre qual status e quando.
 
 ## Próximos passos
