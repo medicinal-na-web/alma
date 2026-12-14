@@ -21,4 +21,5 @@ Fluxo n8n `1yoFF61flml3diqQ`, criado e publicado em 14/12/2026 a pedido do Ricar
 - Na dúvida (atendimento não encontrado, mais de um aberto sem um claramente mais recente, CPF ausente) não envia nada e relata no painel. Um novo pedido do cliente depois de uma dúvida é tentado de novo.
 - 1º teste (19:23 de 14/12): parou em `mais_de_um_atendimento_aberto`, sem enviar nada. Ajustado acima.
 - 2º teste (19:27 de 14/12): **concluído**. Consultou o CPF, enviou as 2 mensagens (com os 2 últimos dígitos) e mudou para Pagamento 1, mantendo o atendente. Usou o atendimento mais recente do número (003110713289), não o 10706542. 8 chamadas ao Fórmula Certa na hora, média 0,48 s, nenhuma falha.
-- Fluxo **despublicado** logo após o teste (regra do Ricardo: "apenas para esse teste").
+- 3º teste (20:40 de 14/12): **concluído**. Pedido às 20:40:02, respostas às 20:41:30 e 20:41:36 (6 s entre elas), Pagamento 1 no mesmo atendimento 003110713289. As mensagens voltaram pelo coletor como `sentido = atendente`. Um pedido às 20:36, com o fluxo desligado, ficou sem resposta, como esperado.
+- Fluxo **despublicado** logo após cada teste (regra do Ricardo: "apenas para esse teste").
