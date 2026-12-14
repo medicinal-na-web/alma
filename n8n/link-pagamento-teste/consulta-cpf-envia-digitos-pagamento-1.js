@@ -51,8 +51,12 @@ for (const c of pedidos) {
     }
     const f = String(c.fone_cliente || '').replace(/\D/g, '');
     const cand = lista.filter(function (a, i) { return String(a.dddCliente) === f.slice(2, 4) && String(a.telefoneCliente || '').replace(/\D/g, '').slice(-8) === f.slice(-8) && lista.findIndex(function (b) { return b.id === a.id; }) === i; });
-    const abertos = cand.filter(function (a) { return Number(a.status) !== 1; });
-    if (abertos.length !== 1) { o.motivo = abertos.length ? 'mais_de_um_atendimento_aberto' : 'atendimento_nao_encontrado'; throw new Error(o.motivo); }
+    const abertos = cand.filter(function (a) { return Number(a.status) !== 1; }).sort(function (a, b) { return new Date(b.dataAtualizacao) - new Date(a.dataAtualizacao); });
+    o.aviso = abertos.map(function (a) { return String(a.numeroAtendimento || '') + ' st' + a.status + ' ' + String(a.dataAtualizacao || '').slice(11, 19); }).join(' | ').slice(0, 300) || null;
+    if (!abertos.length) { o.motivo = 'atendimento_nao_encontrado'; throw new Error(o.motivo); }
+    // Mais de um aberto: so segue se o mais recente foi atualizado nos ultimos 15 min e os outros ha mais de 5 min antes dele.
+    const t0a = new Date(abertos[0].dataAtualizacao).getTime();
+    if (abertos.length > 1 && !(Date.now() - t0a < 15 * 60000 && abertos.slice(1).every(function (a) { return t0a - new Date(a.dataAtualizacao).getTime() > 5 * 60000; }))) { o.motivo = 'mais_de_um_atendimento_aberto'; throw new Error(o.motivo); }
     const at = abertos[0];
     o.atendimento_id = at.id; o.numero_atendimento = String(at.numeroAtendimento || ''); o.vendedor = at.atendenteNome || null;
     if (!at.recebedorId || !at.clienteId) { o.motivo = 'atendimento_incompleto'; throw new Error(o.motivo); }
@@ -79,7 +83,7 @@ for (const c of pedidos) {
     // 4) devolve ao atendente original, se o envio tiver mudado, e muda para Pagamento 1
     if (at.atendenteId && at.atendenteId !== roboId) await fc(o, 'transfere', { method: 'PUT', url: API + '/atendimentos/api/atendimento/transfereAtendimento/' + at.id, headers: H, body: { atendenteId: at.atendenteId, atendenteNome: at.atendenteNome, tenantId: TENANT }, json: true, returnFullResponse: true, timeout: 15000 }).catch(function () { return null; });
     const st = await fc(o, 'atualizarStatus', { method: 'PUT', url: API + '/atendimentos/api/atendimento/atualizarStatus/' + at.id, headers: H, body: { status: ST_PAGAMENTO_1.status, statusAtendimentoId: ST_PAGAMENTO_1.id, manterAtendente: true, tenantId: TENANT }, json: true, returnFullResponse: true, timeout: 15000 });
-    if (st.statusCode !== 200 || (st.body && st.body.sucesso === false)) o.aviso = 'status_pagamento_1_falhou_' + st.statusCode;
+    if (st.statusCode !== 200 || (st.body && st.body.sucesso === false)) o.aviso = 'status_pagamento_1_falhou_' + st.statusCode; else o.aviso = null;
     o.etapa = 'pagamento_1';
   } catch (e) { o.erro = String((e && e.message) || e).slice(0, 200); }
   saida.push({ json: o });

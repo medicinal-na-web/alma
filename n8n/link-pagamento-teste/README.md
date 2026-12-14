@@ -17,4 +17,6 @@ Fluxo n8n `1yoFF61flml3diqQ`, criado e publicado em 14/12/2026 a pedido do Ricar
 
 - O CPF não é gravado: só os 2 últimos dígitos passam pela mensagem; no banco a resposta fica com `*XX*`.
 - Regras de carga: 1 s entre chamadas, teto de 12 chamadas por execução, disjuntor.
-- Na dúvida (atendimento não encontrado, mais de um aberto, CPF ausente) não envia nada e relata no painel.
+- Mais de um atendimento aberto no mesmo telefone: usa o atualizado por último, desde que nos últimos 15 min e com os outros parados há mais de 5 min antes dele; senão é dúvida. A lista dos candidatos (número, status, hora) vai para o aviso do painel.
+- Na dúvida (atendimento não encontrado, mais de um aberto sem um claramente mais recente, CPF ausente) não envia nada e relata no painel. Um novo pedido do cliente depois de uma dúvida é tentado de novo.
+- 1º teste (19:23 de 14/12): parou em `mais_de_um_atendimento_aberto`, sem enviar nada. Ajustado acima.
