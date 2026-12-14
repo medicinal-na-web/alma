@@ -3,7 +3,7 @@ prim AS (SELECT DISTINCT ON (m.chave_cliente, m.numero_empresa) m.execucao_id, m
   FROM public.moby_mensagens m, cfg
   WHERE cfg.modo IN ('teste', 'producao') AND m.sentido = 'cliente'
     AND m.enviado_em > now() - interval '10 minutes' AND m.enviado_em <= now() - interval '2 minutes'
-    AND (cfg.modo = 'producao' OR right(regexp_replace(coalesce(m.fone_cliente, ''), '[^0-9]', '', 'g'), 4) = '4544')
+    AND (cfg.modo = 'producao' OR regexp_replace(coalesce(m.fone_cliente, ''), '[^0-9]', '', 'g') ~ '^(55)?449?84014544$')
     AND NOT EXISTS (SELECT 1 FROM public.moby_mensagens p WHERE p.chave_cliente = m.chave_cliente AND p.numero_empresa = m.numero_empresa AND p.enviado_em < m.enviado_em AND p.enviado_em >= m.enviado_em - CASE WHEN cfg.modo = 'teste' THEN interval '60 minutes' ELSE interval '24 hours' END)
     AND NOT EXISTS (SELECT 1 FROM public.monica_producao x WHERE x.chave_cliente = m.chave_cliente AND x.numero_empresa = m.numero_empresa AND x.inicio_em >= m.enviado_em - CASE WHEN cfg.modo = 'teste' THEN interval '60 minutes' ELSE interval '24 hours' END)
   ORDER BY m.chave_cliente, m.numero_empresa, m.enviado_em, m.execucao_id),
