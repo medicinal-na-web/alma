@@ -27,6 +27,7 @@ Objetivo: a Mônica transferir a conversa para o vendedor certo pela mesma API q
 | `id_acesso_unico` | GUID enviado pela tela; o login funciona sem ele |
 
 - Credencial no n8n: **`Fórmula Certa - Robô Mônica`** (tipo Custom Auth, campo `body`). **Em 01/12 ela ainda estava com o usuário do Ricardo**; trocar pelo usuário próprio do robô antes de qualquer transferência.
+- **Sem `client_secret` o SSO responde `invalid_client`** (visto de 10/12 a 14/12, quando a credencial estava sem esse campo). Em 14/12 a credencial foi refeita com os seis campos acima e o login voltou.
 - No nó HTTP do n8n, o Custom Auth só entra no corpo com `contentType: json` + cabeçalho `Content-Type: application/x-www-form-urlencoded`. Com `contentType: form-urlencoded` os campos da credencial não são enviados (erro `invalid_request`).
 - O token vale 7 dias (`expires_in` 604800) e traz as audiências `fate_formulacerta` e `fate_mobypharma`. É o escopo que faltava ao token de `get_api_token('pharmaphusion')` (só `fate_mensageria_externa`); não é preciso pedir nada à Fagron.
 - O token não pode ficar no histórico de execuções: fluxos que fazem login devem ter `saveDataSuccessExecution`, `saveDataErrorExecution` e `saveManualExecutions` desligados, ou não passar o token adiante em itens salvos.
