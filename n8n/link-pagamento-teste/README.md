@@ -1,0 +1,20 @@
+# ALMA - Link de pagamento TESTE (ENVIA só ao número do Ricardo)
+
+Fluxo n8n `1yoFF61flml3diqQ`, criado e publicado em 14/12/2026 a pedido do Ricardo, **apenas para o teste** no número dele ("sim, confirmo... APENAS PARA ESSE TESTE"). Desligar (despublicar) depois do teste.
+
+## O que faz (a cada minuto)
+
+1. `pedido-de-link.sql`: só age com `monica_config.modo = 'teste'` e sem pausa do Fórmula Certa. Procura, nos últimos 10 minutos, mensagem do **número do Ricardo** com "link" + "pag" (ou "pix"). Reserva em `monica_producao` com `regra = 'link_pagamento'` (aparece no painel).
+2. Login do robô (credencial `Fórmula Certa - Robô Mônica`).
+3. `consulta-cpf-envia-digitos-pagamento-1.js`:
+   - acha o atendimento aberto (não Novo) do cliente pelo telefone (`listar`, 1 dia, até 2 páginas);
+   - consulta o perfil do cliente: `GET /clientes/api/cliente/obterDadosParaPerfil/{clienteId},{tenant}`, campo `resultado.documento` (ou `clienteDocumento[].numero`);
+   - envia duas mensagens: aviso de que vai consultar o CPF e os **2 últimos dígitos** para validação;
+   - devolve o atendimento ao atendente original, se o envio o tiver mudado, e muda o status para **Pagamento 1** (status 8, `6ae1dfef0239f911f12f5e8e`, `manterAtendente: true`).
+4. Grava o resultado em `monica_producao` e as chamadas em `fc_chamadas` (fluxo `link_pagamento_teste`). Em falha do Fórmula Certa, aciona a pausa de 15 min.
+
+## Cuidados
+
+- O CPF não é gravado: só os 2 últimos dígitos passam pela mensagem; no banco a resposta fica com `*XX*`.
+- Regras de carga: 1 s entre chamadas, teto de 12 chamadas por execução, disjuntor.
+- Na dúvida (atendimento não encontrado, mais de um aberto, CPF ausente) não envia nada e relata no painel.
