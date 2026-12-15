@@ -63,3 +63,40 @@ Vendedores com menos de 10 conversas hoje ficam fora da tabela por causa da amos
 - O dia não acabou. Orçamentos enviados no fim da tarde ainda podem receber resposta e link.
 - "Terminando com mensagem do cliente" inclui despedidas como "ok, obrigado". Não são todos clientes esperando.
 - Os aceites e objeções vêm de palavras-chave e são aproximações.
+
+## Comparação: como Camila e Nicole enviam o orçamento (22/11–14/12)
+
+Nó `Comparacao orcamento Camila x Nicole`. Entram os dias com orçamento no ERP e as mensagens dela ao cliente nesse dia e no seguinte. Modelos = textos repetidos pelo menos 3 vezes.
+
+| Indicador | Camila | Nicole |
+|---|---|---|
+| Dias com orçamento no ERP | 352 | 611 |
+| **Orçamento não aparece no WhatsApp** (só mensagem automática ou nada) | **47%** | 2% |
+| Orçamento em imagem | 49% | 96% |
+| Preço/condição escritos no texto | 9% | 71% |
+| Mensagens do vendedor no dia | 2,6 | 6,5 |
+| Pergunta de fechamento ("Podemos aprovar o pedido?") | 7% | 11% (+ modelos com CTA) |
+| Cliente volta a falar depois do orçamento | **60%** | **92%** |
+
+Sequências mais comuns (T = texto, I = imagem, $ = texto com preço, X = automática):
+
+- **Camila:** `X` (86 vezes, só a mensagem automática), `I` (28), `TI` (17), `T` (16).
+- **Nicole:** `TITT$TX` (20), `TI` (18), `TITTT$TX` (12), `TI$TT$TX` (10).
+
+**Roteiro da Nicole:**
+
+1. Apresentação que antecipa o orçamento: "sou a consultora Nicole… envio seu orçamento em alguns instantes".
+2. Imagem do orçamento.
+3. "Segue a proposta do seu tratamento personalizado."
+4. Fechamento com benefício: "Podemos aprovar o pedido? … frete cortesia acima de R$ 250" ou "Deseja entrega ou retirada? Motoboy R$ 5".
+5. Link de pagamento e "enviar comprovante".
+
+**Camila:** na maioria das vezes, imagem + "Segue o orçamento solicitado." sem pergunta. Ela tem bons modelos, mas usa pouco:
+
+- apresentação "Me chamo Camila e serei responsável…": cerca de 64 vezes em 352 dias;
+- "Podemos aprovar o seu pedido? … ISO 9001": 9 vezes.
+
+**Ressalvas:**
+
+- As clientes da Nicole vêm em boa parte da parceria Mais Cabello, mais decididas a comprar. As da Camila são da Região 67, com frete por Correios (PAC cerca de R$ 31). Parte da diferença é do canal.
+- A regra de apresentação não reconhece "Me chamo…". Por isso a apresentação da Camila apareceu como 5% nos relatórios. Corrigir na próxima rodada.
