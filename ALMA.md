@@ -262,7 +262,7 @@ Números da empresa que aparecem na Mensageria Moby (o coletor registrou 5 núme
 | `554491468871` | principal do atendimento comercial; onde a Nicole se concentra (não exclusivo). É o WhatsApp divulgado como Central de Atendimentos |
 | `554484014552` | escolhido pela frente de RECOMPRA para os lembretes. Papel no atendimento comum: a confirmar |
 | `554484014547` | usado como remetente nos testes de envio pela Mensageria de produção ("Site Medicinal") |
-| `554484014719` | **filial 31** do ERP (Ricardo, 17/12). Na Moby, todos os 5 números aparecem na mesma filial `8527`, que é o código da Moby e não o do ERP |
+| `554484014719` | **filial 31** (Ricardo, 17/12). Não é a filial do orçamento no ERP: em 17/12, os atendimentos dos 20 dias anteriores cruzados com o número pelo qual o cliente escreveu deram `CDFILO = 1` em 100% dos casos, nos 5 números. Na Moby, todos aparecem na filial `8527`. A que cadastro pertence o "31": a confirmar |
 | `554484012303` | a confirmar |
 | `554491127450` | **homologação**. Remetente fixo da homologação Moby; também usado como `Para` em testes do Sandbox |
 
