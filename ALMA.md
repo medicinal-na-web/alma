@@ -20,7 +20,7 @@ Estado em 28/11/2026:
 
 - **Nada é enviado a clientes pela Mônica do atendimento Moby.** Restrição do Ricardo (21/11): "esse fluxo nao pode ser alterado e nao podemos repsonder aos clientes ainda".
 - A Mônica roda só em **sombra**: para cada conversa nova, o fluxo de triagem pede a resposta ao Sandbox e grava em tabela. O Ricardo avalia num painel e escreve correções, que viram revisão do prompt.
-- **Piloto pretendido:** atendimentos da vendedora Nicole Betiati da Silva (CDFUN 5033 no ERP). No código, a lista `PILOTO` do nó `Define atendente` contém só a Nicole (a confirmar lendo o nó). Em sombra, com `AvaliaTudo`, a Mônica responde a todas as conversas, de qualquer vendedor.
+- **Piloto pretendido:** atendimentos da vendedora Nicole Betiati da Silva (CDFUN 5033 no ERP). No código, a lista `PILOTO` do nó `Define atendente` contém só a Nicole (confirmado em 20/12/2026: `PILOTO = ['nicole']`, ver `n8n/define_atendente.js`). Em sombra, com `AvaliaTudo`, a Mônica responde a todas as conversas, de qualquer vendedor.
 - Existe um fluxo antigo de homologação que envia de verdade, mas só pelo número de homologação (seção 2).
 
 ---
@@ -371,7 +371,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - **Os fluxos não dependem.** Tudo roda no servidor do n8n e no Postgres.
 - **Acesso ao Firebird a partir do Claude:** foi feito por um servidor MCP (`mcp-firebird`) instalado no MacBook do Ricardo, com o app Claude aberto na rede da farmácia. Uma sessão do Claude Code na nuvem **não** alcança o Firebird; a alternativa é rodar a consulta por um fluxo do n8n com gatilho manual.
 - **Postgres `whatsapp_chats`:** sem acesso direto pelo Claude; sempre via nós Postgres do n8n.
-- **Arquivos de trabalho:** as cópias locais do prompt e do código (`secao0_v196.txt`, `define_atendente_v197.js`, `index.html` do painel) ficaram no ambiente temporário da sessão do claude.ai e **não estarão disponíveis**. Não há nada disso no computador do Ricardo. Primeiro passo sugerido no repositório: exportar do n8n o JSON dos fluxos da seção 2.1, a seção 0 e o código de `Define atendente`.
+- **Arquivos de trabalho:** as cópias locais do prompt e do código (`secao0_v196.txt`, `define_atendente_v197.js`, `index.html` do painel) ficaram no ambiente temporário da sessão do claude.ai e **não estarão disponíveis**. Não há nada disso no computador do Ricardo. Em 20/12/2026 o prompt v1.9, a seção 0 v1.9.6 e o código de `Define atendente` da versão publicada foram exportados para `n8n/` (ver `n8n/README.md`). Falta exportar o JSON dos fluxos da seção 2.1.
 - **Documentos do projeto:** 76 documentos em `claude/…` no projeto "AlmaMelissa" do claude.ai; não estão em repositório.
 - **Ligado à conta claude.ai do Ricardo:** o artefato do painel, o conector `N8N WHATSMED` e a tarefa agendada do resumo diário.
 - **Planilhas Google:** na conta Google ligada à credencial `Google Sheets account`; não há conector de edição no Claude.
@@ -440,7 +440,7 @@ Mitigação proposta: a triagem ignora o número 554484014552 quando há lembret
 | 8 | Qual fluxo é o id `xMioMHPi90S7e7NK` chamado pelo Sandbox para múltiplas mensagens | o rótulo em cache aponta para outro id |
 | 9 | Papel de `Tratamento Retorno Mensagens MOBY` e dos subfluxos do Chatwoot | não analisados |
 | 10 | Efeito real da guarda-humano sobre a sombra | não medido |
-| 11 | Conteúdo exato da lista `PILOTO` em `Define atendente` | li só o uso da constante |
+| 11 | ~~Conteúdo exato da lista `PILOTO` em `Define atendente`~~ | resolvido em 20/12/2026: `['nicole']` |
 | 12 | Se `prazo_faixa` e `pcp_situacao` chegam na resposta final do Sandbox | não conferido |
 | 13 | Estado atual do painel | outra sessão publicou versão depois da minha |
 | 14 | Faixa 17h30–18h e caso "parcial" do PCP em conversa real | testados só no código |
