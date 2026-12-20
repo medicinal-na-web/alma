@@ -23,6 +23,12 @@ Estado em 28/11/2026:
 - **Piloto pretendido:** atendimentos da vendedora Nicole Betiati da Silva (CDFUN 5033 no ERP). No código, a lista `PILOTO` do nó `Define atendente` contém só a Nicole (a confirmar lendo o nó). Em sombra, com `AvaliaTudo`, a Mônica responde a todas as conversas, de qualquer vendedor.
 - Existe um fluxo antigo de homologação que envia de verdade, mas só pelo número de homologação (seção 2).
 
+O estado acima mudou depois de 28/11. Visto no n8n em 20/12/2026 (só leitura), junto com as seções 7 e 8:
+
+- **Existe Mônica que envia ao cliente:** `ALMA - Monica em producao (ENVIA ao cliente)` (`a8cSaRYDngfmo9W9`, decisão de 03/12) está **ativo**, mas só envia quando o interruptor `monica_config.modo` está em `teste` ou `producao`. O último registro (14/12) é "interruptor desligado"; o valor atual não foi lido em 20/12.
+- `ALMA - Execucao em producao da triagem` (botão do painel, 02/12), `ALMA - Numero do atendimento de cada conversa` e `ALMA - Link de pagamento TESTE` estão **inativos**.
+- A triagem em sombra, o coletor, os dados de destino e o painel da Mônica em produção seguem ativos.
+
 ---
 
 ## 2. Mapa dos fluxos no n8n
@@ -60,6 +66,7 @@ Atenção de segurança no `HOMOLOGACAO - PRINCIPAL`: há um token de verificaç
 | `HOMOLOGACAO - Debounce Imagens` / `Polling Chatwoot ID` / `Criacao Primeiro Chat` / `Envio Mensagem Agente Chatwoot` / `Envio Imagem Chatwoot` | `1A1gI7x1bYARg4Kj` / `KBbxJQmqVXiYjoBp` / `k9zhEokiV6V2B5hH` / `8gKJDAfPOKZER19S` / `BkHA19PIrNpbcfbU` | a confirmar | subfluxos do PRINCIPAL (Chatwoot) |
 | `ALMA - Cria tabelas do coletor e da sombra (uma vez, inativo)` | `kOREoWMNoSoO0vVI` | não | criação inicial de tabelas |
 | `ALMA - Explorador Postgres (somente leitura, inativo)` | `g2wC36kfSokVfFJG` | não | consultas de leitura manuais |
+| `ALMA - Analise do comportamento dos vendedores (so leitura, nao envia nada)` | `12KA6GFaZZfJi27X` | não | gatilho manual; nós `Parte 1 - conversas` e `Parte 2 - pos-orcamento`, com métricas agregadas por vendedor (`moby_mensagens` × `fc_atendimento_atendente`). Atenção: `fc_atendimento_atendente.primeiro_item` só tem a data (00h); case por data. Resultado em [docs/analise-comportamento-vendedores-2026-12-05.md](docs/analise-comportamento-vendedores-2026-12-05.md) |
 | `BATERIA - Replay Monica (copia do PRINCIPAL, sem envio)` | `o6M5zxIJbonTQOnS` | não | baterias antigas |
 | `Site Medicinal - Teste envio Fagron producao ...` (vários) | `lmJXpIWOtuFZFZVr`, `GoOaVcDsJaVT4GkJ`, `ZN3q5oLKqSqNMkMH` e outros | não | testes manuais de login e envio pela Mensageria de **produção** (de outra frente). São a única referência do endpoint de produção |
 | `RECOMPRA - Disparo dos lembretes (Moby 8401-4552)` | `ou9sSIqik8Xf6ZNz` | não | modo `simulado`; URL de envio vazia. Ver seção 10 |
@@ -137,6 +144,7 @@ Cadeias validadas:
 
 - atendente do atendimento: `FC0M000.ID` → `FC0M100.IDPEDIDO` (`CDFILO, NRORC, SERIEO`) → `FC15100` → `CDFUNRE` → `FC08000.NOMEFUN`;
 - produção: `FC0M000` (telefone em `NRDDDFAXWEB`+`NRFAXWEB`) → `FC0M100` → `FC12100` (`NRRQU, SERIER, DTCAD, DTRET`) → `FC12500` (movimentos do PCP) → `FC12540` (etapas).
+- **mensagem do WhatsApp → atendimento → pedido** (validado em 02/10, ver [`docs/projeto-almamelissa/correlacao-mensagens-imagens-orcamentos.md`](docs/projeto-almamelissa/correlacao-mensagens-imagens-orcamentos.md)): `AcompanhamentoId` do evento Moby (o `wamid…`) = `MensagemProvedorId` dentro de `FC0M220.MENSAGEMORIGINAL` → `FC0M220.IDPEDIDO` = `FC0M000.ID` (o atendimento, que nasce com "Um novo atendimento canal WhatsApp foi iniciado") → `FC0M000.NRPEDIDO` (número do pedido, um por atendimento) → `FC0M100.IDPEDIDO` → `NRORC`. O `FC0M220` guarda só cerca de 3 semanas e o wamid fica dentro de um texto JSON, sem índice: ler por faixa de `ID` recente, em fluxo agendado. Atendimento dura em média 3 a 4 dias; 39% sem orçamento. Ainda não implementado: é o caminho para agrupar as conversas do painel por pedido (pedido do Ricardo, 28/11).
 
 Cuidados: o nó Firebird já travou em execuções disparadas por **webhook**; em execuções agendadas funciona. Por isso tudo que a Mônica precisa do ERP é copiado para o Postgres por fluxo agendado, e o Sandbox lê só o Postgres. Consultas sem índice já degradaram o ERP; usar sempre os índices.
 
@@ -262,7 +270,7 @@ Números da empresa que aparecem na Mensageria Moby (o coletor registrou 5 núme
 | `554491468871` | principal do atendimento comercial; onde a Nicole se concentra (não exclusivo). É o WhatsApp divulgado como Central de Atendimentos |
 | `554484014552` | escolhido pela frente de RECOMPRA para os lembretes. Papel no atendimento comum: a confirmar |
 | `554484014547` | usado como remetente nos testes de envio pela Mensageria de produção ("Site Medicinal") |
-| `554484014719` | a confirmar |
+| `554484014719` | **filial 31** (Ricardo, 17/12). Não é a filial do orçamento no ERP: em 17/12, os atendimentos dos 20 dias anteriores cruzados com o número pelo qual o cliente escreveu deram `CDFILO = 1` em 100% dos casos, nos 5 números. Na Moby, todos aparecem na filial `8527`. A que cadastro pertence o "31": a confirmar |
 | `554484012303` | a confirmar |
 | `554491127450` | **homologação**. Remetente fixo da homologação Moby; também usado como `Para` em testes do Sandbox |
 
@@ -286,6 +294,7 @@ Formato do evento de entrada da Moby: `Canal`, `Tenant`, `Filial`, `De`, `Para`,
 ## 6. Painel da triagem
 
 - **Onde:** artefato privado do Ricardo no claude.ai, "Triagem das novas conversas": `https://claude.ai/artifact/VT5iudKuumMN87insszzcE`. Só abre na conta dele. Editado por mais de uma sessão; ler a versão atual antes de republicar.
+- **Código:** cópia da versão publicada em [`painel/index.html`](painel/index.html) (02/12, versão 13). Os dados das conversas não ficam no código: são lidos ao abrir.
 - **Como lê:** ao abrir, chama pelo conector `N8N WHATSMED` o gatilho `Painel` do fluxo de triagem e lê o nó `Dados do painel` (200 conversas mais recentes).
 - **O que mostra:** por conversa, o que o cliente mandou, a conversa anterior (7 dias), a decisão da triagem com o motivo, a resposta da Mônica em blocos (com as pausas) ao lado do que a farmácia respondeu de verdade, e quem fez o orçamento no ERP. Modo "Quadro de destinos" com resumo por vendedor. Filtros por destino, regra, conferência, avaliação, tipo de conversa e busca.
 - **Avaliação:** "Marcar como avaliada"; caixa "Correção para a Monica" + "Salvar correção"; "Pedir nova resposta" (apaga a memória daquela sessão e refaz). Tudo passa pelo gatilho `Avaliacao`, com corpo `{conversa_id, avaliada, correcao}` ou `{conversa_id, refazer: "uma"}` / `{conversa_id: 0, refazer: "nao_avaliadas"}`.
@@ -322,6 +331,14 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Regra de prazo depois das 17h, em três faixas | orçamento pode não sair no mesmo dia |
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
+| 01/12 | Transferir a conversa ao vendedor pela API do Fórmula Certa, com login próprio do robô igual ao da tela, sem robô de navegador. Testado em produção em atendimentos do Ricardo; não manda mensagem ao cliente. Uso automático só com o "pode transferir" do Ricardo. Ver [`docs/api-formula-certa-producao.md`](docs/api-formula-certa-producao.md) | mais rápido e estável que navegador; token da Mônica (`get_api_token`) não tinha acesso à API de atendimentos |
+| 02/12 | Botão "Executar em produção" no painel, só para conversas da Nicole: com dois cliques do Ricardo, a Mônica envia a triagem, transfere para a Nicole e, após 1 min 30 s, envia a mensagem no papel dela. Remetente registrado: o robô; por enquanto, a pedido do Ricardo (02/12), o usuário dele. Nicole será informada pelo Ricardo. Sem limite de tempo; desligado quando a farmácia já respondeu. Uma execução por conversa. Ver [`n8n/execucao-producao/`](n8n/execucao-producao/README.md) | pedido do Ricardo; envio caso a caso, com autorização a cada clique |
+| 02/12 | O botão pode tirar o atendimento de um "Orçamentista NN" (conta usada pela triagem humana, que esta rotina substitui) e passar para a Nicole, desde que ninguém da farmácia tenha escrito ao cliente. Atendimento com vendedor nominal continua bloqueado. Execução que parou sem enviar nada pode ser repetida | 1ª execução real parou porque o atendimento já estava com "Orçamentista 04" |
+| 02/12 | **Primeira execução real bem-sucedida** (atendimento 0031 10706638): 3 mensagens enviadas (triagem e bloco da vendedora), atendimento passou de "Orçamentista 04" para a Nicole, em 2 min 5 s. As mensagens enviadas pela API aparecem no coletor (`moby_mensagens`) como mensagens da farmácia | confirmado pelo Ricardo e pela tabela `triagem_execucao` |
+| 02/12 | Depois de transferir para a Nicole, o botão muda o status do atendimento para "Em Atendimento", mantendo com ela | pedido do Ricardo |
+| 03/12 | **Mônica em produção automática** (fluxo `a8cSaRYDngfmo9W9`): conversa nova → 2 min → status Triagem → vendedor pelas planilhas (ou último vendedor se repetir fórmula) → mensagem da triagem → transfere mantendo Triagem → 1 min 35 s → mensagem como vendedor → Em Atendimento. Sem vendedor: Canal Aberto. Todos os números e vendedores. Na dúvida não envia e relata no painel. Interruptor no painel (desligado / teste / produção). Coletor passa a 1 min | regra e autorização do Ricardo ("podemos colocar em produção") |
+| 05/12 | Farmacovigilância (busca ativa de reações adversas, primeira compra de minoxidil oral) envia pelo número da Medicinal com que o cliente fez o pedido (padrão 554484014552), 20 dias após a retirada, com link para formulário. **Atenção: as respostas caem nos números de atendimento e na triagem da Mônica**; reaproveita `recompra_ciclo`. Fluxo `FARMACOVIGILANCIA - Busca ativa Minoxidil oral` (`qc77hpVQBvLHgwRV`), inativo e simulado. Ver `MedicinalnaWeb/farmacovigilancia` | regra sanitária; 4552 é o número menos usado no atendimento (~7 clientes/dia de 21/11 a 05/12; 4719 é o de maior volume, ~240 clientes/dia) |
+| 14/12 | **Regra do link de pagamento — só para teste no número do Ricardo**: quando o cliente pede o link de pagamento, a Mônica responde que vai consultar o CPF no cadastro, mostra só os **2 últimos dígitos** para validação e, logo depois de enviar, muda o atendimento para **Pagamento 1** (status 8, `6ae1dfef0239f911f12f5e8e`, mantendo o atendente). O CPF não é gravado em tabela nem em log. Vale apenas para esse teste; uso com clientes exige nova autorização | decisão do Ricardo ("sim, confirmo... APENAS PARA ESSE TESTE") |
 
 ---
 
@@ -350,6 +367,8 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - B.O. e EM CANCEL no PCP (hoje contam como "em produção").
 - Os 30 dias do critério da data prometida.
 
+- **Regras de carga** ([docs/regras-de-carga.md](docs/regras-de-carga.md), 06/12): aprovadas em 06/12; disjuntor, registro de chamadas (`fc_chamadas`) e 1 s entre chamadas já estão na Mônica em produção. Faltam: tirar o `CREATE/ALTER` da triagem e aplicar as regras ao botão `qF7GGfdljqKUj1jp` e ao número do atendimento antes de religá-los.
+
 ### 8.3 Problemas conhecidos
 
 - Regras novas só nos avisos do fluxo; levar para a seção 0 na próxima revisão.
@@ -363,6 +382,12 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - Quando a Luana voltar ao canal: tirar a `COBERTURA` do painel e do prompt do resumo diário.
 - Cobertura da planilha de prescritores é baixa; é o teto do roteamento por receita.
 - Webhook de produção sem autenticação validada; `moby_mensagens` legível por qualquer usuário do banco.
+- **Consulta longa em `triagem_conversas` para a triagem inteira.** O nó `Seleciona novas conversas` roda `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` a cada 3 min, e o `ALTER` pede trava exclusiva mesmo sem mudar nada. Se uma consulta demorada estiver lendo a tabela, a triagem, o painel e o `Dados de destino` (PCP) ficam na fila atrás dela. Em 28/11, das 15h01 às 15h13, um diagnóstico (subconsultas em `fc_atendimento_atendente` por `chave_cliente`, coluna sem índice) travou tudo. Parar a execução no n8n **não** cancela a consulta no Postgres: foi preciso `pg_cancel_backend`. Diagnóstico pronto: fluxo `ALMA - Diagnostico de travas no Postgres (so leitura, nao envia nada)` (`My2BQT0WIjyVzwy8`, gatilho manual). Sugestão: tirar o `CREATE`/`ALTER` do nó da triagem.
+- Execuções do `BATERIA - Sandbox Monica` guardam o cabeçalho de autenticação da credencial `Autenticacao Integracao Moby` em texto aberto. Trocar a chave e ocultar os dados de execução nesse fluxo.
+- **Modo teste pegava outra cliente (achado em 14/12).** O filtro do modo teste comparava só os 4 últimos dígitos (`4544`). Entre 10/12 e 12/12 a rotina reservou 7 conversas de uma cliente com o mesmo final. **Nenhuma mensagem foi enviada nem status mudado:** 5 pararam em `login_falhou` e 2 foram ignoradas porque a farmácia já tinha respondido. Corrigido em 14/12: o filtro compara o número completo (`^(55)?449?84014544$`). Interruptor desligado.
+- **Login do Fórmula Certa falhando desde pelo menos 10/12** (SSO responde 400): a senha da credencial `Fórmula Certa - Robô Mônica` (usuário do Ricardo) provavelmente mudou. Causa real: a credencial estava sem `client_secret` (erro `invalid_client`). Refeita em 14/12 com os seis campos de `docs/api-formula-certa-producao.md`; login ok. Continua com o usuário do Ricardo: trocar por um usuário próprio do robô.
+- **Tela de atendimento do Fórmula Certa lenta em 03/12, por volta de 10:33–10:35** (relatos da equipe). No mesmo horário a `ALMA - Monica em producao` fez duas buscas pesadas em `atendimentoSearch/listar` (todos os status, 3 dias, até 6 páginas de 50) e a própria API passou de 15 s para responder. O `ALMA - Numero do atendimento de cada conversa` também listava atendimentos a cada 5 min desde 02/12. Não há prova de que a lentidão veio de nós, mas o horário bate. Às 11:14 os dois fluxos foram despublicados; nada nosso chama o Fórmula Certa até decisão do Ricardo. Antes de religar: buscar o atendimento de forma leve (só status Novo, 1 dia, 1 página), espaçar as chamadas e acompanhar a tela com a equipe.
+- Execução manual pelo conector de fluxo com nó Firebird pode não terminar. Consultas ao ERP só dentro de fluxo agendado. **Não cancelar execução que toca o Firebird:** as consultas seguintes travam até reiniciar o n8n (ver [`docs/projeto-almamelissa/firebird-cancelamento-envenena-pool.md`](docs/projeto-almamelissa/firebird-cancelamento-envenena-pool.md)). Em 28/11 a execução `1013460` (diagnóstico com Firebird) foi parada; conferir se o `Dados de destino` continua atualizando `fc_atendimento_atendente` e `pcp_pedido`.
 
 ---
 
@@ -372,7 +397,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 - **Acesso ao Firebird a partir do Claude:** foi feito por um servidor MCP (`mcp-firebird`) instalado no MacBook do Ricardo, com o app Claude aberto na rede da farmácia. Uma sessão do Claude Code na nuvem **não** alcança o Firebird; a alternativa é rodar a consulta por um fluxo do n8n com gatilho manual.
 - **Postgres `whatsapp_chats`:** sem acesso direto pelo Claude; sempre via nós Postgres do n8n.
 - **Arquivos de trabalho:** as cópias locais do prompt e do código (`secao0_v196.txt`, `define_atendente_v197.js`, `index.html` do painel) ficaram no ambiente temporário da sessão do claude.ai e **não estarão disponíveis**. Não há nada disso no computador do Ricardo. Primeiro passo sugerido no repositório: exportar do n8n o JSON dos fluxos da seção 2.1, a seção 0 e o código de `Define atendente`.
-- **Documentos do projeto:** 76 documentos em `claude/…` no projeto "AlmaMelissa" do claude.ai; não estão em repositório.
+- **Documentos do projeto:** os 76 documentos do projeto "AlmaMelissa" do claude.ai foram copiados em 01/12/2026 para [`docs/projeto-almamelissa/`](docs/projeto-almamelissa/README.md), com índice. Documentos novos entram no repositório.
 - **Ligado à conta claude.ai do Ricardo:** o artefato do painel, o conector `N8N WHATSMED` e a tarefa agendada do resumo diário.
 - **Planilhas Google:** na conta Google ligada à credencial `Google Sheets account`; não há conector de edição no Claude.
 - Pastas locais, planilhas locais ou arquivos na rede da farmácia: **nenhum** é usado.
@@ -430,10 +455,10 @@ Mitigação proposta: a triagem ignora o número 554484014552 quando há lembret
 
 | # | Ponto | Por quê |
 |---|---|---|
-| 1 | Papel de `554484014719` e `554484012303`, e volume por número | a execução do fluxo explorador de números foi bloqueada nesta sessão |
+| 1 | Papel de `554484014719` e `554484012303` (volume por número **medido em 05/12**: 21/11–05/12, clientes distintos: 4719 3.364; 8871 1.279; 4547 1.218; 2303 771; 4552 101) | papel no atendimento ainda a confirmar |
 | 2 | Papel do `554484014552` no atendimento comum | idem |
 | 3 | Se `HOMOLOGACAO - PRINCIPAL - Atendimento Monica 3.0` atende clientes reais hoje e por qual número | não li execuções nem a credencial |
-| 4 | Se os testes de envio pela Mensageria de **produção** funcionaram | fluxos inativos; não li as execuções |
+| 4 | ~~Se os testes de envio pela Mensageria de **produção** funcionaram~~ | **Confirmado em 05/12** (log `site_medicinal_fagron_teste_log`): em 03/11 o fluxo `Site Medicinal - Status e reenvio Fagron producao` fez login no `sso-prod` (`/connect/token`, dados da Data Table `site_medicinal_fagron_login_prod`) e a API respondeu `sucesso: true` pelo endpoint de produção, de 554484014547. **Correção 11/12: `sucesso: true` só quer dizer que a API registrou o pedido, não que a mensagem foi entregue.** Nenhum envio por essa API teve entrega confirmada: em 10/12 (template) e 11/12 (texto livre para a RT, com a janela de 24 h aberta, de 554484014552) a API respondeu `sucesso: true` e nada chegou. Pendente com a Fagron. Os dados de login estão em Data Table (deveriam virar credencial do n8n) |
 | 5 | Se `get_api_token('pharmaphusion')` devolve token aceito em produção | em 09/2026 devolvia token de homologação; não testado depois |
 | 6 | Como a Moby entrega o clique de botão de template | nenhum evento desse tipo foi visto |
 | 7 | Se mensagens enviadas pela API (lembrete) aparecem no webhook de produção e no coletor | não verificado |
