@@ -23,6 +23,12 @@ Estado em 28/11/2026:
 - **Piloto pretendido:** atendimentos da vendedora Nicole Betiati da Silva (CDFUN 5033 no ERP). No código, a lista `PILOTO` do nó `Define atendente` contém só a Nicole (a confirmar lendo o nó). Em sombra, com `AvaliaTudo`, a Mônica responde a todas as conversas, de qualquer vendedor.
 - Existe um fluxo antigo de homologação que envia de verdade, mas só pelo número de homologação (seção 2).
 
+O estado acima mudou depois de 28/11. Visto no n8n em 20/12/2026 (só leitura), junto com as seções 7 e 8:
+
+- **Existe Mônica que envia ao cliente:** `ALMA - Monica em producao (ENVIA ao cliente)` (`a8cSaRYDngfmo9W9`, decisão de 03/12) está **ativo**, mas só envia quando o interruptor `monica_config.modo` está em `teste` ou `producao`. O último registro (14/12) é "interruptor desligado"; o valor atual não foi lido em 20/12.
+- `ALMA - Execucao em producao da triagem` (botão do painel, 02/12), `ALMA - Numero do atendimento de cada conversa` e `ALMA - Link de pagamento TESTE` estão **inativos**.
+- A triagem em sombra, o coletor, os dados de destino e o painel da Mônica em produção seguem ativos.
+
 ---
 
 ## 2. Mapa dos fluxos no n8n
@@ -263,7 +269,7 @@ Números da empresa que aparecem na Mensageria Moby (o coletor registrou 5 núme
 | `554491468871` | principal do atendimento comercial; onde a Nicole se concentra (não exclusivo). É o WhatsApp divulgado como Central de Atendimentos |
 | `554484014552` | escolhido pela frente de RECOMPRA para os lembretes. Papel no atendimento comum: a confirmar |
 | `554484014547` | usado como remetente nos testes de envio pela Mensageria de produção ("Site Medicinal") |
-| `554484014719` | a confirmar |
+| `554484014719` | **filial 31** (Ricardo, 17/12). Não é a filial do orçamento no ERP: em 17/12, os atendimentos dos 20 dias anteriores cruzados com o número pelo qual o cliente escreveu deram `CDFILO = 1` em 100% dos casos, nos 5 números. Na Moby, todos aparecem na filial `8527`. A que cadastro pertence o "31": a confirmar |
 | `554484012303` | a confirmar |
 | `554491127450` | **homologação**. Remetente fixo da homologação Moby; também usado como `Para` em testes do Sandbox |
 
@@ -330,6 +336,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 02/12 | **Primeira execução real bem-sucedida** (atendimento 0031 10706638): 3 mensagens enviadas (triagem e bloco da vendedora), atendimento passou de "Orçamentista 04" para a Nicole, em 2 min 5 s. As mensagens enviadas pela API aparecem no coletor (`moby_mensagens`) como mensagens da farmácia | confirmado pelo Ricardo e pela tabela `triagem_execucao` |
 | 02/12 | Depois de transferir para a Nicole, o botão muda o status do atendimento para "Em Atendimento", mantendo com ela | pedido do Ricardo |
 | 03/12 | **Mônica em produção automática** (fluxo `a8cSaRYDngfmo9W9`): conversa nova → 2 min → status Triagem → vendedor pelas planilhas (ou último vendedor se repetir fórmula) → mensagem da triagem → transfere mantendo Triagem → 1 min 35 s → mensagem como vendedor → Em Atendimento. Sem vendedor: Canal Aberto. Todos os números e vendedores. Na dúvida não envia e relata no painel. Interruptor no painel (desligado / teste / produção). Coletor passa a 1 min | regra e autorização do Ricardo ("podemos colocar em produção") |
+| 05/12 | Farmacovigilância (busca ativa de reações adversas, primeira compra de minoxidil oral) envia pelo número da Medicinal com que o cliente fez o pedido (padrão 554484014552), 20 dias após a retirada, com link para formulário. **Atenção: as respostas caem nos números de atendimento e na triagem da Mônica**; reaproveita `recompra_ciclo`. Fluxo `FARMACOVIGILANCIA - Busca ativa Minoxidil oral` (`qc77hpVQBvLHgwRV`), inativo e simulado. Ver `MedicinalnaWeb/farmacovigilancia` | regra sanitária; 4552 é o número menos usado no atendimento (~7 clientes/dia de 21/11 a 05/12; 4719 é o de maior volume, ~240 clientes/dia) |
 | 14/12 | **Regra do link de pagamento — só para teste no número do Ricardo**: quando o cliente pede o link de pagamento, a Mônica responde que vai consultar o CPF no cadastro, mostra só os **2 últimos dígitos** para validação e, logo depois de enviar, muda o atendimento para **Pagamento 1** (status 8, `6ae1dfef0239f911f12f5e8e`, mantendo o atendente). O CPF não é gravado em tabela nem em log. Vale apenas para esse teste; uso com clientes exige nova autorização | decisão do Ricardo ("sim, confirmo... APENAS PARA ESSE TESTE") |
 
 ---
@@ -447,10 +454,10 @@ Mitigação proposta: a triagem ignora o número 554484014552 quando há lembret
 
 | # | Ponto | Por quê |
 |---|---|---|
-| 1 | Papel de `554484014719` e `554484012303`, e volume por número | a execução do fluxo explorador de números foi bloqueada nesta sessão |
+| 1 | Papel de `554484014719` e `554484012303` (volume por número **medido em 05/12**: 21/11–05/12, clientes distintos: 4719 3.364; 8871 1.279; 4547 1.218; 2303 771; 4552 101) | papel no atendimento ainda a confirmar |
 | 2 | Papel do `554484014552` no atendimento comum | idem |
 | 3 | Se `HOMOLOGACAO - PRINCIPAL - Atendimento Monica 3.0` atende clientes reais hoje e por qual número | não li execuções nem a credencial |
-| 4 | Se os testes de envio pela Mensageria de **produção** funcionaram | fluxos inativos; não li as execuções |
+| 4 | ~~Se os testes de envio pela Mensageria de **produção** funcionaram~~ | **Confirmado em 05/12** (log `site_medicinal_fagron_teste_log`): em 03/11 o fluxo `Site Medicinal - Status e reenvio Fagron producao` fez login no `sso-prod` (`/connect/token`, dados da Data Table `site_medicinal_fagron_login_prod`) e a API respondeu `sucesso: true` pelo endpoint de produção, de 554484014547. **Correção 11/12: `sucesso: true` só quer dizer que a API registrou o pedido, não que a mensagem foi entregue.** Nenhum envio por essa API teve entrega confirmada: em 10/12 (template) e 11/12 (texto livre para a RT, com a janela de 24 h aberta, de 554484014552) a API respondeu `sucesso: true` e nada chegou. Pendente com a Fagron. Os dados de login estão em Data Table (deveriam virar credencial do n8n) |
 | 5 | Se `get_api_token('pharmaphusion')` devolve token aceito em produção | em 09/2026 devolvia token de homologação; não testado depois |
 | 6 | Como a Moby entrega o clique de botão de template | nenhum evento desse tipo foi visto |
 | 7 | Se mensagens enviadas pela API (lembrete) aparecem no webhook de produção e no coletor | não verificado |
