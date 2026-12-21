@@ -322,6 +322,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Regra de prazo depois das 17h, em três faixas | orçamento pode não sair no mesmo dia |
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
+| 21/12 | Pesos do destino: 1) prescritor na planilha; 2) canal forte por região do CRM (Região 67 = CRM/MS) acima da especialidade; 3) especialidade/parceria; 4) histórico em repetição; 5) fila. Canais: Dermatologia = Matheus Franco, Nutricionistas = Arilton Goncalves, Região 67 = Camila Camurci. 25 prescritores novos na `rot_prescritores` | Ricardo: "médico destinado ao vendedor é a regra áurea; 67 se sobrepõe às especialidades"; nomes de um só termo travavam a transferência |
 
 ---
 
