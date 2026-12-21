@@ -322,6 +322,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Regra de prazo depois das 17h, em três faixas | orçamento pode não sair no mesmo dia |
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
+| 21/12 | Ricardo autorizou trocar só a credencial do nó `Grava Cliente x Numero` do `Webhook Moby - Producao` para `Postgres WhatsChats - Ricardo` (mesmo banco); o resto do fluxo segue intocável | a atualização do n8n de 20/12 passou a ocultar execuções de quem não tem acesso à credencial (Community não compartilha credencial); o coletor ficou sem dados de 20/12 11h12 a 21/12 08h54, buraco não recuperado por decisão dele |
 
 ---
 
