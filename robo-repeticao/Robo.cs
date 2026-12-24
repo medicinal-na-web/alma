@@ -1,0 +1,479 @@
+// Robo que repete uma formula no MobyPharma / Formula Certa.
+// Trabalha pelas janelas e botoes do Windows (nome da janela + nome do botao), sem mouse e sem IA.
+// Regra principal: tela que nao esta na lista = parar e deixar como esta, para uma pessoa olhar.
+// Compativel com C# 5 (Add-Type do Windows PowerShell 5.1).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+public class ParadaException : Exception { public ParadaException(string m) : base(m) { } }
+
+public class Pedido
+{
+    public string NumeroPedido, Requisicao, Serie, Cliente, ClientePedido, ItensControlados, ItensSemCadastro;
+}
+
+public class Config
+{
+    public string CodigoFuncionario = "";
+    public string ClientesLiberados = "";
+    public int EsperaTelaSegundos = 40;
+    public int PausaMs = 700;
+    public string PastaRegistro = ".";
+}
+
+public class Janela
+{
+    public IntPtr H; public string Titulo; public string Classe; public uint Pid; public bool Ativa;
+}
+
+public class Controle
+{
+    public IntPtr H; public string Classe; public string Texto; public bool Habilitado; public int X, Y, L, A;
+    public bool EhBotao { get { return Classe.IndexOf("button", StringComparison.OrdinalIgnoreCase) >= 0 || Classe.IndexOf("BitBtn", StringComparison.OrdinalIgnoreCase) >= 0; } }
+    public bool EhCampo { get { return Classe.IndexOf("edit", StringComparison.OrdinalIgnoreCase) >= 0 && Classe.IndexOf("combo", StringComparison.OrdinalIgnoreCase) < 0; } }
+}
+
+public class Regra
+{
+    public string Nome, Titulo, Botao; public int Maximo; public bool DepoisDeGravar;
+    public Regra(string nome, string titulo, string botao, int maximo, bool depois)
+    { Nome = nome; Titulo = titulo; Botao = botao; Maximo = maximo; DepoisDeGravar = depois; }
+}
+
+public class Robo
+{
+    delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr pai, EnumProc f, IntPtr p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")]
+    static extern IntPtr LerTexto(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint t, out IntPtr r);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")]
+    static extern IntPtr Enviar(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")] static extern bool Postar(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool liga);
+    [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+
+    const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, EM_SETSEL = 0xB1;
+    const string T_MOBY = @"MobyPharma";
+    const string T_ORC = @"^F.rmulaCerta - Or.amentos";
+    const string T_REQ = @"^Requisi..o$";
+    const string T_FUNC = @"^Funcion.rio Recep..o$";
+    const string T_CONFIRMA = @"^Confirma..o$";
+
+    // Telas conhecidas (video de 23/12 e ensaio de 24/12). O que nao estiver aqui faz o robo parar.
+    static readonly Regra[] Regras = new Regra[] {
+        new Regra("Cadastro do cliente",     @"^Cadastro de Clientes$",       "Cancelar", 1, false),
+        new Regra("Aviso do componente",     @"^Aten..o!?$",                  "Fechar",  40, false),
+        new Regra("Q.S.P.?",                 @"^Componente$",                 "Nao",     40, false),
+        new Regra("Quanto contem",           @"^Volume-Base",                 "Ok",       1, false),
+        new Regra("Embalagem",               @"^Embalagem$",                  "Ok",       1, true),
+        new Regra("Condicoes de pagamento",  @"^Condi..es de Pagamento$",     "OK",       1, true),
+        new Regra("Acrescimo e desconto",    @"^Acr.scimo e Desconto$",       "OK",       1, true),
+        new Regra("Retirada",                @"^Retirada$",                   "OK",       1, true)
+    };
+
+    readonly Config cfg; readonly Action<string> diz; readonly Func<string, bool> pergunta;
+    readonly List<string> avisos = new List<string>();
+    string orcamento = "", preco = "";
+
+    public Robo(Config c, Action<string> dizer, Func<string, bool> perguntar) { cfg = c; diz = dizer; pergunta = perguntar; }
+
+    // ---------- leitura das janelas ----------
+    static string Classe(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+    static string Texto(IntPtr h)
+    {
+        var s = new StringBuilder(4000); IntPtr r;
+        LerTexto(h, WM_GETTEXT, new IntPtr(4000), s, 2, 2000, out r);
+        return s.ToString();
+    }
+    static string Limpa(string s)
+    {
+        s = (s ?? "").Replace("&", "").Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var b = new StringBuilder();
+        foreach (char c in s) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
+        return b.ToString();
+    }
+    static bool Casa(string titulo, string padrao) { return Regex.IsMatch(titulo ?? "", padrao, RegexOptions.IgnoreCase); }
+
+    public static List<Janela> Janelas()
+    {
+        var todas = new List<Janela>(); var pids = new Dictionary<uint, bool>();
+        EnumWindows(delegate(IntPtr h, IntPtr p)
+        {
+            if (!IsWindowVisible(h)) return true;
+            RECT r; GetWindowRect(h, out r);
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            var tb = new StringBuilder(512); GetWindowText(h, tb, 512); string t = tb.ToString(); // funciona mesmo com o programa ocupado
+            if (t.Length > 0 && Casa(t, T_MOBY + "|" + T_ORC)) pids[pid] = true;
+            if (r.R - r.L < 60 || r.B - r.T < 40) return true;
+            todas.Add(new Janela { H = h, Titulo = t, Classe = Classe(h), Pid = pid, Ativa = IsWindowEnabled(h) });
+            return true;
+        }, IntPtr.Zero);
+        // Um navegador com "MobyPharma" no titulo nao pode ser confundido com o programa.
+        todas.RemoveAll(delegate(Janela j) { return !pids.ContainsKey(j.Pid) || Casa(j.Classe, "Chrome|Mozilla|IEFrame|ConsoleWindow|CabinetWClass"); });
+        return todas; // da frente para tras
+    }
+
+    public static List<Controle> Controles(IntPtr pai)
+    {
+        var l = new List<Controle>();
+        EnumChildWindows(pai, delegate(IntPtr h, IntPtr p)
+        {
+            if (!IsWindowVisible(h)) return true;
+            RECT r; GetWindowRect(h, out r);
+            l.Add(new Controle { H = h, Classe = Classe(h), Texto = Texto(h), Habilitado = IsWindowEnabled(h), X = r.L, Y = r.T, L = r.R - r.L, A = r.B - r.T });
+            return true;
+        }, IntPtr.Zero);
+        return l;
+    }
+
+    static List<Controle> Campos(IntPtr pai, bool soHabilitados)
+    {
+        var l = Controles(pai).FindAll(delegate(Controle c) { return c.EhCampo && (!soHabilitados || c.Habilitado); });
+        // Alguns componentes tem um campo dentro do outro: fica so o de dentro.
+        l.RemoveAll(delegate(Controle c) { return Controles(c.H).Exists(delegate(Controle f) { return f.EhCampo; }); });
+        l.Sort(delegate(Controle a, Controle b) { return Math.Abs(a.Y - b.Y) > 8 ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X); });
+        return l;
+    }
+
+    static List<Controle> Botoes(IntPtr janela, string nome)
+    {
+        return Controles(janela).FindAll(delegate(Controle c) { return c.EhBotao && Limpa(c.Texto) == Limpa(nome); });
+    }
+
+    static Janela PrimeiraAtiva()
+    {
+        foreach (var j in Janelas()) if (j.Ativa && !IsIconic(j.H)) return j;
+        return null;
+    }
+
+    // Janela da frente, so quando o programa responde e a tela parou de mudar. Ocupado = null = continuar esperando.
+    static Janela Frente()
+    {
+        var a = PrimeiraAtiva(); IntPtr r;
+        if (a == null || Enviar(a.H, 0, IntPtr.Zero, IntPtr.Zero, 2, 1000, out r) == IntPtr.Zero) return null;
+        Thread.Sleep(150);
+        var b = PrimeiraAtiva();
+        if (b == null || b.H != a.H || b.Titulo != a.Titulo || Enviar(b.H, 0, IntPtr.Zero, IntPtr.Zero, 2, 1000, out r) == IntPtr.Zero) return null;
+        return b;
+    }
+
+    Janela Ache(string titulo)
+    {
+        foreach (var j in Janelas()) if (Casa(j.Titulo, titulo)) return j;
+        return null;
+    }
+
+    string Descreve(Janela j)
+    {
+        if (j == null) return "(nenhuma janela)";
+        var b = new List<string>();
+        foreach (var c in Controles(j.H)) if (c.EhBotao && c.Texto.Trim().Length > 0) b.Add(c.Texto.Replace("&", ""));
+        return "\"" + j.Titulo + "\" [botoes: " + string.Join(", ", b.ToArray()) + "]";
+    }
+
+    // Janela + textos: a mesma janela pode voltar com outro aviso dentro.
+    static string Assinatura(Janela j)
+    {
+        var b = new StringBuilder(j.H.ToString());
+        foreach (var c in Controles(j.H)) b.Append('|').Append(c.Texto);
+        return b.ToString();
+    }
+
+    // ---------- acoes ----------
+    void VeSeMandaramParar()
+    {
+        if (File.Exists(Path.Combine(cfg.PastaRegistro, "PARAR.txt"))) throw new ParadaException("Encontrei o arquivo PARAR.txt.");
+    }
+
+    void Clica(Janela j, string botao)
+    {
+        VeSeMandaramParar();
+        var l = Botoes(j.H, botao);
+        if (l.Count != 1) throw new ParadaException("Esperava um botao \"" + botao + "\" e achei " + l.Count + " em " + Descreve(j));
+        if (!l[0].Habilitado) throw new ParadaException("O botao \"" + botao + "\" esta apagado em " + Descreve(j));
+        // Um clique so, sem repetir: se a tela nao andar, o robo para em vez de clicar de novo.
+        Postar(l[0].H, BM_CLICK, IntPtr.Zero, IntPtr.Zero);
+        Thread.Sleep(cfg.PausaMs);
+    }
+
+    void Escreve(Janela j, Controle campo, string valor)
+    {
+        VeSeMandaramParar();
+        uint pid, dele = GetWindowThreadProcessId(campo.H, out pid), meu = GetCurrentThreadId();
+        SetForegroundWindow(j.H);
+        AttachThreadInput(meu, dele, true);
+        try { SetFocus(campo.H); } finally { AttachThreadInput(meu, dele, false); }
+        IntPtr r;
+        Enviar(campo.H, EM_SETSEL, IntPtr.Zero, new IntPtr(-1), 2, 3000, out r);
+        foreach (char c in valor) Enviar(campo.H, WM_CHAR, new IntPtr(c), new IntPtr(1), 2, 3000, out r);
+        Thread.Sleep(200);
+        string lido = Texto(campo.H).Trim();
+        if (lido.TrimStart('0') != valor.TrimStart('0')) throw new ParadaException("Digitei " + valor + " e a tela mostra \"" + lido + "\".");
+    }
+
+    // Os campos de cima para baixo; devolve a primeira linha com pelo menos n campos lado a lado.
+    static List<Controle> Linha(List<Controle> campos, int n)
+    {
+        for (int i = 0; i < campos.Count; i++)
+        {
+            var linha = campos.FindAll(delegate(Controle c) { return Math.Abs(c.Y - campos[i].Y) <= 8; });
+            if (linha.Count >= n) return linha;
+        }
+        return null;
+    }
+
+    void Espera(Func<bool> pronto, string oque)
+    {
+        var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
+        while (!pronto())
+        {
+            VeSeMandaramParar();
+            if (DateTime.Now > fim) throw new ParadaException("Esperei " + cfg.EsperaTelaSegundos + " s por: " + oque + ". Na frente esta " + Descreve(Frente()));
+            Thread.Sleep(250);
+        }
+    }
+
+    // ---------- travas antes de comecar ----------
+    public static void ConferePedido(Pedido p, Config c, string registro)
+    {
+        foreach (string v in new string[] { p.NumeroPedido, p.Requisicao, p.Serie, p.Cliente, p.ClientePedido })
+            if (!Regex.IsMatch(v ?? "", @"^\d+$")) throw new ParadaException("Linha da fila incompleta ou com texto no lugar de numero.");
+        if (p.ItensControlados != "0") throw new ParadaException("Tem item controlado (ou a conferencia nao foi feita). Vai para o vendedor.");
+        if (p.ItensSemCadastro != "0") throw new ParadaException("Tem item sem cadastro de produto: nao da para saber se e controlado. Vai para o vendedor.");
+        if (p.Cliente != p.ClientePedido) throw new ParadaException("O cliente da requisicao nao e o cliente do pedido. Vai para o vendedor.");
+        if (Array.IndexOf(c.ClientesLiberados.Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries), p.Cliente) < 0)
+            throw new ParadaException("Cliente fora da lista liberada para teste (clientes_liberados).");
+        if (!Regex.IsMatch(c.CodigoFuncionario, @"^\d+$")) throw new ParadaException("Falta o codigo_funcionario na configuracao.");
+        // GRAVANDO sem GRAVADO depois = parou no meio: tambem nao repete, uma pessoa confere.
+        if (File.Exists(registro))
+            foreach (string l in File.ReadAllLines(registro, Encoding.UTF8))
+            {
+                var k = l.Split(';');
+                if (k.Length > 4 && k[1] == p.NumeroPedido && k[2] == p.Requisicao && k[3] == p.Serie && (k[4] == "GRAVADO" || k[4] == "GRAVANDO"))
+                    throw new ParadaException("Esta formula ja foi gravada (ou parou no meio) neste pedido em " + k[0] + ". Nao repito.");
+            }
+    }
+
+    void Registra(Pedido p, string situacao, string detalhe)
+    {
+        string arq = Path.Combine(cfg.PastaRegistro, "registro.csv");
+        if (!File.Exists(arq)) File.WriteAllText(arq, "quando;pedido;requisicao;serie;situacao;orcamento;preco;detalhe\r\n", Encoding.UTF8);
+        File.AppendAllText(arq, string.Join(";", new string[] { DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), p.NumeroPedido, p.Requisicao, p.Serie, situacao, orcamento, preco,
+            Regex.Replace(detalhe ?? "", @"[;\r\n]+", " ") }) + "\r\n", Encoding.UTF8);
+    }
+
+    // ---------- o roteiro ----------
+    public bool Executa(Pedido p, bool gravar)
+    {
+        var relogio = Stopwatch.StartNew(); bool podeTerGravado = false;
+        try
+        {
+            ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"));
+            var moby = AbreNovaFormula(p);
+            EscolheRequisicao(p);
+            ConfereFormula(p);
+
+            bool passouFuncionario = false; var vezes = new Dictionary<string, int>();
+            Clica(Ache(T_ORC), "OK");
+            string anterior = "";
+            var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
+            while (true)
+            {
+                VeSeMandaramParar();
+                var j = Frente();
+                bool esperando = j == null || Casa(j.Titulo, T_ORC) || Casa(j.Titulo, T_MOBY) || Assinatura(j) == anterior;
+                if (esperando)
+                {
+                    if (DateTime.Now > fim) throw new ParadaException("A tela nao andou em " + cfg.EsperaTelaSegundos + " s. Na frente esta " + Descreve(j));
+                    Thread.Sleep(200);
+                    continue;
+                }
+                string agora = Assinatura(j);
+                if (Casa(j.Titulo, T_FUNC))
+                {
+                    if (passouFuncionario) throw new ParadaException("Pediu o codigo do funcionario duas vezes.");
+                    var linha = Linha(Campos(j.H, true), 2);
+                    if (linha == null) throw new ParadaException("Nao achei o campo do codigo do funcionario.");
+                    Escreve(j, linha[1], cfg.CodigoFuncionario);
+                    passouFuncionario = true;
+                    diz("Codigo do funcionario preenchido");
+                    agora = Assinatura(j);
+                    Clica(j, "OK");
+                }
+                else if (Casa(j.Titulo, T_CONFIRMA))
+                {
+                    if (!passouFuncionario || podeTerGravado) throw new ParadaException("Confirmacao fora da ordem esperada: " + Descreve(j));
+                    if (Botoes(j.H, "Sim").Count != 1 || Botoes(j.H, "Nao").Count != 1) throw new ParadaException("Confirmacao com botoes diferentes: " + Descreve(j));
+                    foreach (var c in Controles(j.H))
+                        if (!c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("dados corretos") < 0)
+                            throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
+                    if (!gravar)
+                    {
+                        Clica(j, "Nao");
+                        Espera(delegate { var f = Frente(); return f != null && Casa(f.Titulo, T_ORC); }, "a volta para a janela Orcamentos");
+                        Clica(Ache(T_ORC), "Cancelar");
+                        Registra(p, "ENSAIO", string.Join(" | ", avisos.ToArray()));
+                        diz("Ensaio completo em " + (int)relogio.Elapsed.TotalSeconds + " s: cheguei em \"Dados corretos?\", respondi Nao e cancelei. Nada foi gravado.");
+                        return true;
+                    }
+                    podeTerGravado = true;
+                    Registra(p, "GRAVANDO", "");
+                    diz("Dados corretos? Sim. A partir daqui o sistema grava.");
+                    Clica(j, "Sim");
+                }
+                else if (Casa(j.Titulo, @"^Or.amento \d+"))
+                {
+                    if (!podeTerGravado) throw new ParadaException("Pergunta de mais formulas antes da hora: " + Descreve(j));
+                    orcamento = Regex.Match(j.Titulo, @"\d+").Value;
+                    Clica(j, "Nao");
+                    break;
+                }
+                else
+                {
+                    Regra regra = null;
+                    foreach (var r in Regras) if (Casa(j.Titulo, r.Titulo)) regra = r;
+                    if (regra == null) throw new ParadaException("Tela que eu nao conheco: " + Descreve(j));
+                    if (regra.DepoisDeGravar != podeTerGravado) throw new ParadaException("Tela fora da ordem esperada: " + Descreve(j));
+                    int n; vezes.TryGetValue(regra.Nome, out n); vezes[regra.Nome] = n + 1;
+                    if (n + 1 > regra.Maximo) throw new ParadaException("A tela \"" + regra.Nome + "\" apareceu vezes demais.");
+                    if (regra.Nome == "Aviso do componente")
+                        foreach (var c in Controles(j.H))
+                            if (!c.EhBotao && c.Texto.Trim().Length > 3) avisos.Add(c.Texto.Trim());
+                    if (regra.Nome == "Acrescimo e desconto")
+                    {
+                        var m = new List<string>();
+                        foreach (var c in Campos(j.H, false)) if (Regex.IsMatch(c.Texto, @"\d,\d\d")) m.Add(c.Texto.Trim());
+                        if (m.Count > 0) preco = m[m.Count - 1];
+                    }
+                    diz(regra.Nome + ": " + regra.Botao);
+                    Clica(j, regra.Botao);
+                }
+                anterior = agora;
+                fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
+            }
+
+            Registra(p, "GRAVADO", string.Join(" | ", avisos.ToArray()));
+            // A janela Orcamentos pode fechar sozinha ou esperar o OK.
+            Thread.Sleep(1500);
+            var orc = Ache(T_ORC);
+            if (orc != null && orc.Ativa && Botoes(orc.H, "OK").Exists(delegate(Controle c) { return c.Habilitado; })) Clica(orc, "OK");
+            Espera(delegate { var f = Frente(); return f != null && f.H == moby.H; }, "a volta para o MobyPharma");
+            diz("Gravado o orcamento " + orcamento + (preco == "" ? "" : ", " + preco) + ", em " + (int)relogio.Elapsed.TotalSeconds + " s.");
+            diz("Confira se ele apareceu no pedido. Encaminhar ao CRM e enviar ao cliente continuam com uma pessoa.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Registra(p, podeTerGravado && orcamento == "" ? "GRAVANDO" : "PAROU", e.Message);
+            diz("PAREI: " + e.Message);
+            diz(podeTerGravado ? "ATENCAO: o orcamento pode ja ter sido gravado. Confira antes de repetir." : "Nada foi gravado por mim. A tela ficou como estava.");
+            return false;
+        }
+    }
+
+    Janela AbreNovaFormula(Pedido p)
+    {
+        var moby = Frente();
+        if (moby == null || !Casa(moby.Titulo, T_MOBY)) throw new ParadaException("Deixe o MobyPharma aberto, na frente e sem outra janela do sistema. Agora esta " + Descreve(moby));
+        bool achei = false;
+        foreach (var c in Controles(moby.H)) if (Regex.IsMatch(c.Texto, @"(^|\D)" + p.NumeroPedido + @"(\D|$)")) achei = true;
+        if (!achei && !pergunta("Nao consigo ler o numero do pedido na tela. O pedido aberto no MobyPharma e o " + p.NumeroPedido + "?"))
+            throw new ParadaException("O pedido aberto nao e o " + p.NumeroPedido + ".");
+        // Data final do filtro = hoje; com data antiga o orcamento novo fica fora do pedido.
+        var datas = new List<Controle>();
+        foreach (var c in Controles(moby.H)) if (Regex.IsMatch(c.Texto.Trim(), @"^\d\d/\d\d/(\d\d|\d{4})$")) datas.Add(c);
+        datas.Sort(delegate(Controle a, Controle b) { return Math.Abs(a.Y - b.Y) > 8 ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X); });
+        string hoje = DateTime.Now.ToString("dd'/'MM'/'yy");
+        if (datas.Count >= 2)
+        {
+            string d = datas[1].Texto.Trim(); if (d.Length == 10) d = d.Substring(0, 6) + d.Substring(8);
+            if (d != hoje) throw new ParadaException("A data final do filtro do MobyPharma e " + d + ". Mude para hoje, " + hoje + ", e abra o pedido de novo pelo CRM.");
+        }
+        else if (!pergunta("Nao consigo ler as datas do filtro. A data final do periodo no MobyPharma e hoje, " + hoje + "?"))
+            throw new ParadaException("Ajuste a data final do filtro para hoje e abra o pedido de novo pelo CRM.");
+        diz("Pedido " + p.NumeroPedido + ": abrindo Nova Formula");
+        Clica(moby, "Nova Formula");
+        return moby;
+    }
+
+    void EscolheRequisicao(Pedido p)
+    {
+        Espera(delegate
+        {
+            var f = Frente();
+            if (f == null || Casa(f.Titulo, T_REQ) || Casa(f.Titulo, T_MOBY) || Casa(f.Titulo, T_ORC)) return f != null && Casa(f.Titulo, T_REQ);
+            // Aviso da leitura da receita por IA: so responde Sim se conseguir ler a pergunta.
+            foreach (var c in Controles(f.H))
+                if (Limpa(c.Texto).IndexOf("inclusao manual") >= 0) { diz("Aviso de inclusao manual: Sim"); Clica(f, "Sim"); return false; }
+            throw new ParadaException("Tela que eu nao conheco: " + Descreve(f));
+        }, "a janela Requisicao (se ela nao abrir sozinha, clique em Novo Orc.)");
+        var j = Frente();
+        Clica(j, "Novo Orcamento Automatico");
+        Clica(j, "Requisicao");
+        List<Controle> linha = null;
+        Espera(delegate { linha = Linha(Campos(j.H, true), 3); return linha != null; }, "os campos de filial, numero e serie");
+        if (linha.Count != 3) throw new ParadaException("Esperava filial, numero e serie e achei " + linha.Count + " campos.");
+        if (linha[0].Texto.Trim().TrimStart('0') != "1") throw new ParadaException("A filial da requisicao nao e a 1.");
+        Escreve(j, linha[1], p.Requisicao);
+        Escreve(j, linha[2], p.Serie);
+        if (Texto(linha[1].H).Trim().TrimStart('0') != p.Requisicao.TrimStart('0')) throw new ParadaException("O numero da requisicao mudou na tela.");
+        diz("Requisicao " + p.Requisicao + "-" + p.Serie);
+        Clica(j, "OK");
+        Espera(delegate
+        {
+            var f = Frente();
+            if (f != null && !Casa(f.Titulo, T_REQ) && !Casa(f.Titulo, T_ORC) && !Casa(f.Titulo, T_MOBY)) throw new ParadaException("Tela que eu nao conheco: " + Descreve(f));
+            return f != null && Casa(f.Titulo, T_ORC);
+        }, "a formula preenchida");
+    }
+
+    void ConfereFormula(Pedido p)
+    {
+        Espera(delegate
+        {
+            var f = Ache(T_ORC); if (f == null) return false;
+            return Campos(f.H, false).FindAll(delegate(Controle c) { return c.Texto.Trim().TrimStart('0') == p.Cliente; }).Count > 0;
+        }, "o codigo do cliente " + p.Cliente + " na formula");
+        var orc = Ache(T_ORC);
+        // "Form. Repetida" = SIM. Sem essa marca, nao e repeticao.
+        if (!Controles(orc.H).Exists(delegate(Controle c) { return Limpa(c.Texto) == "sim"; }))
+            throw new ParadaException("A formula nao apareceu como \"Form. Repetida: SIM\" (ou nao consegui ler). Vai para uma pessoa.");
+        diz("Formula carregada: cliente " + p.Cliente + ", repetida SIM");
+    }
+
+    // ---------- inspecao: so le, e troca letras por "a" e numeros por "9" nos campos ----------
+    public static string Inspeciona()
+    {
+        var s = new StringBuilder();
+        foreach (var j in Janelas())
+        {
+            s.AppendLine("JANELA " + j.Classe + " ativa=" + j.Ativa + " titulo=" + Regex.Replace(j.Titulo, @"\d{4,}", "9999"));
+            foreach (var c in Controles(j.H))
+            {
+                string t = c.Texto.Trim();
+                if (!c.EhBotao) t = Regex.Replace(Regex.Replace(t, @"\p{L}", "a"), @"\d", "9");
+                if (t.Length > 60) t = t.Substring(0, 60) + "...";
+                s.AppendLine("  " + c.Classe + " " + (c.Habilitado ? "ligado" : "apagado") + " x=" + c.X + " y=" + c.Y + " l=" + c.L + " a=" + c.A + " \"" + t.Replace("\r", " ").Replace("\n", " ") + "\"");
+            }
+        }
+        return s.Length == 0 ? "Nenhuma janela do MobyPharma encontrada nesta area de trabalho." : s.ToString();
+    }
+}

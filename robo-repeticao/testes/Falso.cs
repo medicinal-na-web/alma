@@ -1,0 +1,65 @@
+// Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
+using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
+class Falso {
+    static string cen, log; static Form moby, orc; static bool gravou;
+    static void L(string s) { File.AppendAllText(log, s + "\n"); }
+    static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
+    static Button B(Form f, string t, int x, int y, EventHandler e) { var b = new Button { Text = t, Left = x, Top = y, Width = 150 }; if (e != null) b.Click += e; f.Controls.Add(b); return b; }
+    static TextBox E(Control f, string t, int x, int y, bool on) { var b = new TextBox { Text = t, Left = x, Top = y, Width = 60, Enabled = on }; f.Controls.Add(b); return b; }
+    static string D(string titulo, string texto, params string[] bs) {
+        string r = "X"; var f = J(titulo, 420, 220); f.Controls.Add(new TextBox { Text = texto, Multiline = true, ReadOnly = true, Width = 300, Height = 60 });
+        int x = 5; foreach (var b in bs) { var n = b; B(f, b, x, 100, delegate { r = n.Replace("&", ""); f.Close(); }).Width = 90; x += 100; }
+        f.ShowDialog(); L(titulo + "=" + r); return r;
+    }
+    [STAThread] static void Main(string[] a) {
+        cen = a[0]; log = a[1];
+        moby = J("FórmulaCerta - MobyPharma 6.0.563", 900, 500);
+        string ped = cen == "outropedido" ? "10799999" : "10717815";
+        moby.Controls.Add(new Label { Text = "Canal: WhatsApp - Filial/Número Pedido: 0031/" + ped + " - Atendente", Top = 60, Width = 600 });
+        E(moby, "20/12/26", 5, 5, true); E(moby, cen == "datavelha" ? "23/12/26" : DateTime.Now.ToString("dd'/'MM'/'yy"), 90, 5, true);
+        B(moby, "&Nova Fórmula", 5, 200, delegate { moby.BeginInvoke((Action)Nova); });
+        B(moby, "Encaminhar CRM", 200, 200, delegate { L("ENCAMINHOU"); });
+        Application.Run(moby);
+    }
+    static void Nova() {
+        if (cen == "ia") D("Aviso", "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?", "&Sim", "&Não");
+        orc = J("FórmulaCerta - Orçamentos 6.0.1148", 800, 450);
+        E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true);
+        var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
+        B(orc, "&OK", 600, 5, delegate { if (gravou) { L("orc=OK"); orc.Close(); } else orc.BeginInvoke((Action)Fluxo); });
+        B(orc, "&Cancelar", 600, 40, delegate { L("orc=Cancelar"); orc.Close(); });
+        orc.Shown += delegate { orc.BeginInvoke((Action)delegate { Requisicao(cli, rep); }); };
+        orc.ShowDialog();
+    }
+    static void Requisicao(TextBox cli, ComboBox rep) {
+        var f = J("Requisição", 500, 350); E(f, "0001", 5, 5, false);
+        var g1 = new Panel { Top = 30, Height = 60, Width = 400 }; f.Controls.Add(g1);
+        g1.Controls.Add(new RadioButton { Text = "Novo Orçamento Automático", Width = 300, Checked = true }); g1.Controls.Add(new RadioButton { Text = "Novo Orçamento Manual", Top = 25, Width = 300 });
+        TextBox fi = null, n = null, s = null; var g = new Panel { Top = 100, Height = 90, Width = 480 }; f.Controls.Add(g);
+        int y = 0; foreach (var t in new[] { "Nenhuma", "Fórmula", "&Requisição" }) { var r = new RadioButton { Text = t, Top = y, Checked = y == 0 }; g.Controls.Add(r); y += 25;
+            if (y == 75) r.CheckedChanged += delegate { if (r.Checked && fi == null) { fi = E(g, "0001", 200, 30, true); n = E(g, "", 270, 30, true); s = E(g, "0", 340, 30, true); n.MaxLength = 6; } }; }
+        B(f, "&OK", 5, 220, delegate { L("req=" + n.Text + "-" + s.Text); f.Close(); }); B(f, "&Cancelar", 200, 220, null);
+        f.ShowDialog();
+        System.Threading.Thread.Sleep(400); cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM";
+    }
+    static void Fluxo() {
+        D("Cadastro de Clientes", "cadastro", "&Atualizar", "&Cancelar");
+        var f = J("Funcionário Recepção", 420, 200); E(f, "1", 5, 5, true); var c = E(f, "", 80, 5, true); E(f, "", 150, 5, false);
+        B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text);
+        if (cen == "reaproveita") { // a mesma janela volta com outro texto
+            var av = J("Atenção!", 420, 200); var tx = new TextBox { Multiline = true, ReadOnly = true, Width = 300, Height = 60 }; av.Controls.Add(tx);
+            B(av, "&Fechar", 5, 100, delegate { av.Hide(); });
+            tx.Text = "AVISO UM"; av.ShowDialog(); L("av1"); tx.Text = "AVISO DOIS"; av.ShowDialog(); L("av2"); }
+        else { D("Atenção!", "**DOSE SEMPRE EM MCG**", "&Fechar"); D("Atenção!", "VIT D", "&Fechar"); }
+        if (cen == "desconhecida") D("Interações graves", "Risco", "&Continuar", "&Cancelar");
+        if (cen == "travada") { System.Threading.Thread.Sleep(12000); return; }
+        D("Componente", "", "&Sim", "&Não", "Cancelar");
+        D("Volume-Base 1,00 UN", "90,00", "&Ok", "&Cancelar");
+        if (D("Confirmação", cen == "outraconfirmacao" ? "Excluir a fórmula?" : "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
+        L("GRAVOU"); gravou = true;
+        D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
+        if (cen == "erronofim") D("Erro", "Falha ao gravar", "OK");
+        D("Acréscimo e Desconto", "R$180,00", "&OK", "&Cancelar", "&Logprix"); D("Retirada", "24/12/2026", "&OK", "&Cancelar", "&Recalcular");
+        D("Orçamento 246199", "Mais Fórmula(s)?", "&Sim", "&Não");
+    }
+}

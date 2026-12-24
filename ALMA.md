@@ -322,6 +322,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Regra de prazo depois das 17h, em três faixas | orçamento pode não sair no mesmo dia |
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
+| 24/12 | Criar um robô sem IA que repete fórmulas no MobyPharma (`robo-repeticao/`); ainda não está em uso | volume alto demais para operar a tela com IA |
 
 ---
 

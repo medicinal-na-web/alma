@@ -1,0 +1,4 @@
+codigo_funcionario = 5040
+# So estes codigos de cliente podem ser repetidos (separados por virgula). Em teste: so o do Ricardo.
+clientes_liberados =
+espera_segundos = 40

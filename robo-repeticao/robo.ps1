@@ -1,0 +1,46 @@
+# Robo de repeticao de formulas (MobyPharma / Formula Certa). Leia o LEIA.md antes.
+# Uso:  .\robo.ps1            -> ensaio: vai ate "Dados corretos?", responde Nao e cancela (nao grava)
+#       .\robo.ps1 inspecionar -> so le as janelas abertas e salva em inspecao.txt
+#       .\robo.ps1 gravar      -> grava o orcamento (pede confirmacao)
+# Para parar no meio: Ctrl+C, ou crie um arquivo PARAR.txt nesta pasta.
+param([ValidateSet('ensaio','inspecionar','gravar')][string]$Modo = 'ensaio', [int]$Linha = 1, [string]$Pasta = $PSScriptRoot)
+$ErrorActionPreference = 'Stop'
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host 'Este servidor restringe scripts (modo de linguagem limitado). O TI precisa liberar este robo; nao tente contornar.' -ForegroundColor Red; exit 2
+}
+Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Robo.cs')))
+
+if ($Modo -eq 'inspecionar') {
+    $saida = Join-Path $Pasta 'inspecao.txt'
+    [IO.File]::WriteAllText($saida, [Robo]::Inspeciona(), [Text.Encoding]::UTF8)
+    Write-Host "Pronto. Li as janelas, sem clicar em nada, e salvei em $saida"; exit 0
+}
+
+$cfg = New-Object Config
+$cfg.PastaRegistro = $Pasta
+foreach ($l in [IO.File]::ReadAllLines((Join-Path $Pasta 'config.txt'))) {
+    if ($l -match '^\s*(\w+)\s*=\s*(.*?)\s*$') {
+        switch ($Matches[1]) {
+            'codigo_funcionario' { $cfg.CodigoFuncionario = $Matches[2] }
+            'clientes_liberados' { $cfg.ClientesLiberados = $Matches[2] }
+            'espera_segundos'    { $cfg.EsperaTelaSegundos = [int]$Matches[2] }
+        }
+    }
+}
+$fila = @(Import-Csv -Path (Join-Path $Pasta 'fila.csv') -Delimiter ';')
+if ($Linha -lt 1 -or $Linha -gt $fila.Count) { Write-Host "A fila.csv nao tem a linha $Linha." -ForegroundColor Red; exit 2 }
+$f = $fila[$Linha - 1]
+$p = New-Object Pedido
+$p.NumeroPedido = $f.pedido; $p.Requisicao = $f.requisicao; $p.Serie = $f.serie
+$p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
+$p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
+
+Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), modo: $Modo"
+if ($Modo -eq 'gravar') {
+    $r = Read-Host 'Isto GRAVA um orcamento no Formula Certa. Digite GRAVAR para seguir'
+    if ($r -cne 'GRAVAR') { Write-Host 'Cancelado.'; exit 1 }
+}
+$dizer = [Action[string]] { param($s) Write-Host ((Get-Date).ToString('HH:mm:ss') + '  ' + $s) }
+$perguntar = [Func[string,bool]] { param($s) return ((Read-Host ($s + ' (S/N)')) -match '^[sS]') }
+$robo = New-Object Robo($cfg, $dizer, $perguntar)
+if ($robo.Executa($p, ($Modo -eq 'gravar'))) { exit 0 } else { exit 1 }

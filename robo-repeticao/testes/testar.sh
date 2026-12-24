@@ -1,0 +1,30 @@
+#!/bin/bash
+# Testa o robo contra telas de mentira. Precisa de mono-mcs, wine com wine-mono e um DISPLAY. Uso: testar.sh "comando do wine" [so os casos que casam com a regex]
+W=${1:-wine}; SO=${2:-.}; cd "$(dirname "$0")"; T=$(mktemp -d); falhas=0
+mcs -langversion:5 -target:winexe -r:System.Windows.Forms -r:System.Drawing -out:$T/Falso.exe Falso.cs || exit 1
+mcs -langversion:5 -out:$T/Roda.exe Roda.cs ../Robo.cs || exit 1
+caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex)
+  [[ $1 =~ $SO ]] || return
+  local d=$T/$1; mkdir -p $d; [ -n "$9" ] && cp "$9" $d/registro.csv
+  $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & 
+  sleep 3; timeout 60 $W $T/Roda.exe "Z:$d" $3 $4 $5 </dev/null >$d/saida.txt 2>/dev/null; local rc=$?
+  touch $d/tela.log $d/registro.csv; cat $d/saida.txt $d/tela.log $d/registro.csv >$d/tudo
+  if [ $rc = $6 ] && grep -qE "$7" $d/tudo && ! grep -qE "$8" $d/tudo; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/tudo; falhas=1; fi
+  $W taskkill /F /IM Falso.exe >/dev/null 2>&1; sleep 1; }
+caso gravar normal gravar 0 53 0 'Gravado o orcamento 246199, R\$180,00' 'ENCAMINHOU|PAREI'
+printf "x;10717815;224449;0;GRAVADO;1;1;\n" >$T/ja.csv
+caso repetir normal gravar 0 53 1 'Nao repito' 'req=|GRAVOU' $T/ja.csv
+caso ensaio normal ensaio 0 53 0 'orc=Cancelar' 'GRAVOU|ENCAMINHOU'
+caso ia ia gravar 0 53 0 'Aviso=Sim' 'PAREI'
+caso reaproveita reaproveita ensaio 0 53 0 'av2' 'GRAVOU|PAREI'
+caso controlado normal gravar 1 53 1 'controlado' 'req=|GRAVOU'
+caso cliente-do-pedido normal gravar 0 99 1 'nao e o cliente do pedido' 'req=|GRAVOU'
+caso outropedido outropedido gravar 0 53 1 'O pedido aberto nao e' 'req=|GRAVOU'
+caso datavelha datavelha gravar 0 53 1 'data final do filtro' 'req=|GRAVOU'
+caso outrocliente outrocliente gravar 0 53 1 'codigo do cliente 53' 'func=|GRAVOU'
+caso naorepetida naorepetida gravar 0 53 1 'Form. Repetida' 'func=|GRAVOU'
+caso desconhecida desconhecida gravar 0 53 1 'nao conheco: "Intera' 'Interações graves=|GRAVOU'
+caso outraconfirmacao outraconfirmacao gravar 0 53 1 'nao e "Dados corretos' 'Confirmação=|GRAVOU'
+caso travada travada gravar 0 53 1 'nao andou' 'GRAVOU'
+caso erronofim erronofim gravar 0 53 1 'pode ja ter sido gravado' 'Erro=|GRAVADO;'
+echo "pasta: $T"; exit $falhas
