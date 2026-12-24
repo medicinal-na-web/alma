@@ -284,7 +284,7 @@ public class Robo
     }
 
     // ---------- travas antes de comecar ----------
-    public static void ConferePedido(Pedido p, Config c, string registro)
+    public static void ConferePedido(Pedido p, Config c, string registro, bool gravar)
     {
         foreach (string v in new string[] { p.NumeroPedido, p.Requisicao, p.Serie, p.Cliente, p.ClientePedido })
             if (!Regex.IsMatch(v ?? "", @"^\d+$")) throw new ParadaException("Linha da fila incompleta ou com texto no lugar de numero.");
@@ -301,7 +301,7 @@ public class Robo
                 throw new ParadaException("A quantidade " + p.Capsulas + " nao esta em capsulas_permitidas. Vai para o vendedor.");
         }
         // GRAVANDO sem GRAVADO depois = parou no meio: tambem nao repete, uma pessoa confere.
-        if (File.Exists(registro))
+        if (gravar && File.Exists(registro)) // o ensaio nao grava, entao pode repetir
             foreach (string l in File.ReadAllLines(registro, Encoding.UTF8))
             {
                 var k = l.Split(';');
@@ -347,7 +347,7 @@ public class Robo
         var relogio = Stopwatch.StartNew(); bool podeTerGravado = false;
         try
         {
-            ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"));
+            ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"), gravar);
             var moby = AbreNovaFormula(p);
             EscolheRequisicao(p);
             ConfereFormula(p);
