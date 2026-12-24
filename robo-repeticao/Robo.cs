@@ -73,6 +73,7 @@ public class Robo
     const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, EM_SETSEL = 0xB1;
     const string T_MOBY = @"MobyPharma";
     const string T_ORC = @"^F.rmulaCerta - Or.amentos";
+    const string T_FUNDO = @"^F.rmulaCerta - Receitas"; // fica aberta ao fundo e nao participa
     const string T_REQ = @"^Requisi..o$";
     const string T_FUNC = @"^Funcion.rio Recep..o$";
     const string T_CONFIRMA = @"^Confirma..o$";
@@ -127,7 +128,7 @@ public class Robo
             return true;
         }, IntPtr.Zero);
         // Um navegador com "MobyPharma" no titulo nao pode ser confundido com o programa.
-        todas.RemoveAll(delegate(Janela j) { return !pids.ContainsKey(j.Pid) || Casa(j.Classe, "Chrome|Mozilla|IEFrame|ConsoleWindow|CabinetWClass"); });
+        todas.RemoveAll(delegate(Janela j) { return !pids.ContainsKey(j.Pid) || Casa(j.Titulo, T_FUNDO) || Casa(j.Classe, "Chrome|Mozilla|IEFrame|ConsoleWindow|CabinetWClass"); });
         return todas; // da frente para tras
     }
 
@@ -454,7 +455,7 @@ public class Robo
         }, "o codigo do cliente " + p.Cliente + " na formula");
         var orc = Ache(T_ORC);
         // "Form. Repetida" = SIM. Sem essa marca, nao e repeticao.
-        if (!Controles(orc.H).Exists(delegate(Controle c) { return Limpa(c.Texto) == "sim"; }))
+        if (!Controles(orc.H).Exists(delegate(Controle c) { return !c.EhBotao && Limpa(c.Texto) == "sim"; }))
             throw new ParadaException("A formula nao apareceu como \"Form. Repetida: SIM\" (ou nao consegui ler). Vai para uma pessoa.");
         diz("Formula carregada: cliente " + p.Cliente + ", repetida SIM");
     }
