@@ -122,7 +122,7 @@ public class Robo
             RECT r; GetWindowRect(h, out r);
             uint pid; GetWindowThreadProcessId(h, out pid);
             var tb = new StringBuilder(512); GetWindowText(h, tb, 512); string t = tb.ToString(); // funciona mesmo com o programa ocupado
-            if (t.Length > 0 && Casa(t, T_MOBY + "|" + T_ORC)) pids[pid] = true;
+            if (t.Length > 0 && Casa(t, T_MOBY + "|" + T_ORC + "|" + T_FUNDO)) pids[pid] = true;
             if (r.R - r.L < 60 || r.B - r.T < 40) return true;
             todas.Add(new Janela { H = h, Titulo = t, Classe = Classe(h), Pid = pid, Ativa = IsWindowEnabled(h) });
             return true;
@@ -161,8 +161,16 @@ public class Robo
 
     static Janela PrimeiraAtiva()
     {
-        foreach (var j in Janelas()) if (j.Ativa && !IsIconic(j.H)) return j;
-        return null;
+        // As telas da formula abrem em outro programa (FCReceitas) e podem ficar ATRAS do MobyPharma,
+        // que continua ativo. Por isso ele so conta quando nao ha outra janela do sistema esperando.
+        Janela moby = null;
+        foreach (var j in Janelas())
+        {
+            if (!j.Ativa || IsIconic(j.H)) continue;
+            if (!Casa(j.Titulo, T_MOBY)) return j;
+            if (moby == null) moby = j;
+        }
+        return moby;
     }
 
     // Janela da frente, so quando o programa responde e a tela parou de mudar. Ocupado = null = continuar esperando.
