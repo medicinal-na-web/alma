@@ -394,14 +394,22 @@ public class Robo
                         Clica(j, "Nao");
                         Espera(delegate { var f = Frente(); return f != null && Casa(f.Titulo, T_ORC); }, "a volta para a janela Orcamentos");
                         Clica(Ache(T_ORC), "Cancelar");
-                        // "Dados nao gravados. Confirma cancelamento?" Sim = descartar. So responde se ler a pergunta.
+                        // "Dados nao gravados. Confirma cancelamento?" Sim = descartar. No sistema real o texto e desenhado e o
+                        // Windows nao le (24/12): vale o titulo Atencao com so Sim e Nao, logo depois do nosso Cancelar, uma vez.
+                        bool descartou = false;
                         Espera(delegate
                         {
                             var f = Frente();
                             if (f == null) return false;
                             if (f.H == moby.H || (Casa(f.Titulo, T_ORC) && EmConsulta(f))) return true;
                             if (Casa(f.Titulo, T_ORC)) return false;
-                            if (Controles(f.H).Exists(delegate(Controle c) { return Limpa(c.Texto).IndexOf("confirma cancelamento") >= 0; })) { Clica(f, "Sim"); return false; }
+                            var cs = Controles(f.H);
+                            bool outroTexto = cs.Exists(delegate(Controle c) { return !c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("confirma cancelamento") < 0; });
+                            if (Limpa(f.Titulo) == "atencao" && !outroTexto && cs.FindAll(delegate(Controle c) { return c.EhBotao; }).Count == 2 && Botoes(f.H, "Sim").Count == 1 && Botoes(f.H, "Nao").Count == 1)
+                            {
+                                if (!descartou) { descartou = true; Clica(f, "Sim"); }
+                                return false;
+                            }
                             throw new ParadaException("Tela que eu nao conheco ao cancelar: " + Descreve(f));
                         }, "o fim do cancelamento");
                         FechaOrcamentos(moby);

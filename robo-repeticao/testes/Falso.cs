@@ -8,7 +8,8 @@ class Falso {
     static Button B(Form f, string t, int x, int y, EventHandler e) { var b = new Button { Text = t, Left = x, Top = y, Width = 150 }; if (e != null) b.Click += e; f.Controls.Add(b); return b; }
     static TextBox E(Control f, string t, int x, int y, bool on) { var b = new TextBox { Text = t, Left = x, Top = y, Width = 60, Enabled = on }; f.Controls.Add(b); return b; }
     static string D(string titulo, string texto, params string[] bs) {
-        string r = "X"; var f = J(titulo, 420, 220); f.Controls.Add(new TextBox { Text = texto, Multiline = true, ReadOnly = true, Width = 300, Height = 60 });
+        string r = "X"; var f = J(titulo, 420, 220); if (titulo == "Atenção" && cen != "outraatencao") f.Paint += (o, e) => e.Graphics.DrawString(texto, f.Font, Brushes.Black, 5, 5); // como no sistema real: texto desenhado, ilegivel para o robo
+        else f.Controls.Add(new TextBox { Text = texto, Multiline = true, ReadOnly = true, Width = 300, Height = 60 });
         int x = 5; foreach (var b in bs) { var n = b; B(f, b, x, 100, delegate { r = n.Replace("&", ""); f.Close(); }).Width = 90; x += 100; }
         f.ShowDialog(); L(titulo + "=" + r); return r;
     }
@@ -28,7 +29,7 @@ class Falso {
         E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true); contem = E(orc, "", 5, 80, true); E(orc, "1,00", 80, 80, true);
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
         bok = B(orc, "&OK", 600, 5, delegate { orc.BeginInvoke((Action)Fluxo); });
-        bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
+        bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", cen == "outraatencao" ? "Excluir o pedido inteiro?" : "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
         orc.FormClosed += delegate { L("orc=Fechou"); };
         orc.Shown += delegate { orc.BeginInvoke((Action)delegate { Requisicao(cli, rep); }); };
         orc.ShowDialog();

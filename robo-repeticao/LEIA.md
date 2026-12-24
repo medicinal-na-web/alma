@@ -2,7 +2,7 @@
 
 Faz a parte repetitiva: com o pedido já aberto pelo CRM, clica em Nova Fórmula, informa a requisição, passa pelos avisos e para quando o orçamento está gravado. **Não encaminha ao CRM e não envia nada ao cliente.** Não usa IA nem o mouse: aciona os botões pelo nome.
 
-**Situação em 24/12/2026:** gravou de verdade uma repetição igual no servidor 208, no pedido de teste do próprio Ricardo (orçamento 246253, 17 segundos). A mudança da quantidade de cápsulas só foi testada em telas de mentira. Não está em uso.
+**Situação em 24/12/2026:** gravou de verdade uma repetição igual no servidor 208, no pedido de teste do próprio Ricardo (orçamento 246253, 17 segundos). A mudança da quantidade de cápsulas passou no ensaio real (de 90 para 60, sem gravar); gravar com quantidade nova ainda não foi feito. Não está em uso.
 
 ## Onde roda
 
@@ -44,7 +44,7 @@ Se o Windows recusar o script, é o TI quem libera; não contornar.
 - Mudança de cápsulas: se o campo Contém e o preço acompanham a quantidade digitada na janela Volume-Base.
 - O fechamento automático da janela Orçamentos no fim, incluído depois da gravação real.
 - Título do aviso "inclusão manual", que não apareceu no ensaio (o pedido não tinha receita anexada).
-- A resposta automática a "Dados não gravados. Confirma cancelamento?", incluída depois do ensaio e testada só em tela de mentira.
+- Gravar com a quantidade de cápsulas alterada (o ensaio parou, como previsto, em "Dados corretos?").
 - Regra de item controlado: validar com o farmacêutico.
 - Se o contrato com a Fagron permite um robô nas telas.
 

@@ -16,6 +16,7 @@ printf "x;10717815;224449;0;GRAVADO;1;1;\n" >$T/ja.csv
 caso repetir normal gravar 0 53 1 'Nao repito' 'req=|GRAVOU' $T/ja.csv
 caso ensaiodepois normal ensaio 0 53 0 'orc=Fechou' 'GRAVOU|PAREI' $T/ja.csv
 caso ensaio normal ensaio 0 53 0 'orc=Fechou' 'GRAVOU|ENCAMINHOU|PAREI'
+caso outraatencao outraatencao ensaio 0 53 1 'nao conheco ao cancelar' 'Atenção=Sim|GRAVOU'
 caso ia ia gravar 0 53 0 'Aviso=Sim' 'PAREI'
 caso reaproveita reaproveita ensaio 0 53 0 'av2' 'GRAVOU|PAREI'
 caso controlado normal gravar 1 53 1 'controlado' 'req=|GRAVOU'
