@@ -14,7 +14,7 @@ caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(re
 caso gravar normal gravar 0 53 0 'Gravado o orcamento 246199, R\$180,00' 'ENCAMINHOU|PAREI'
 printf "x;10717815;224449;0;GRAVADO;1;1;\n" >$T/ja.csv
 caso repetir normal gravar 0 53 1 'Nao repito' 'req=|GRAVOU' $T/ja.csv
-caso ensaio normal ensaio 0 53 0 'orc=Cancelar' 'GRAVOU|ENCAMINHOU'
+caso ensaio normal ensaio 0 53 0 'orc=Fechou' 'GRAVOU|ENCAMINHOU|PAREI'
 caso ia ia gravar 0 53 0 'Aviso=Sim' 'PAREI'
 caso reaproveita reaproveita ensaio 0 53 0 'av2' 'GRAVOU|PAREI'
 caso controlado normal gravar 1 53 1 'controlado' 'req=|GRAVOU'

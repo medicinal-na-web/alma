@@ -1,7 +1,8 @@
 // Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
 class Falso {
-    static string cen, log; static Form moby, orc; static bool gravou;
+    static string cen, log; static Form moby, orc; static Button bok, bca;
+    static void Consulta() { bok.Enabled = bca.Enabled = false; } // no sistema real a janela Orcamentos fica aberta, em consulta
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
     static Button B(Form f, string t, int x, int y, EventHandler e) { var b = new Button { Text = t, Left = x, Top = y, Width = 150 }; if (e != null) b.Click += e; f.Controls.Add(b); return b; }
@@ -26,8 +27,9 @@ class Falso {
         orc = J("FórmulaCerta - Orçamentos 6.0.1148", 800, 450);
         E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true);
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
-        B(orc, "&OK", 600, 5, delegate { if (gravou) { L("orc=OK"); orc.Close(); } else orc.BeginInvoke((Action)Fluxo); });
-        B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); orc.Close(); } }); });
+        bok = B(orc, "&OK", 600, 5, delegate { orc.BeginInvoke((Action)Fluxo); });
+        bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
+        orc.FormClosed += delegate { L("orc=Fechou"); };
         orc.Shown += delegate { orc.BeginInvoke((Action)delegate { Requisicao(cli, rep); }); };
         orc.ShowDialog();
     }
@@ -56,10 +58,10 @@ class Falso {
         D("Componente", "", "&Sim", "&Não", "Cancelar");
         D("Volume-Base 1,00 UN", "90,00", "&Ok", "&Cancelar");
         if (D("Confirmação", cen == "outraconfirmacao" ? "Excluir a fórmula?" : "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
-        L("GRAVOU"); gravou = true;
+        L("GRAVOU");
         D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
         if (cen == "erronofim") D("Erro", "Falha ao gravar", "OK");
         D("Acréscimo e Desconto", "R$180,00", "&OK", "&Cancelar", "&Logprix"); D("Retirada", "24/12/2026", "&OK", "&Cancelar", "&Recalcular");
-        D("Orçamento 246199", "Mais Fórmula(s)?", "&Sim", "&Não");
+        D("Orçamento 246199", "Mais Fórmula(s)?", "&Sim", "&Não"); Consulta();
     }
 }

@@ -70,7 +70,7 @@ public class Robo
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 
-    const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, EM_SETSEL = 0xB1;
+    const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, EM_SETSEL = 0xB1, WM_CLOSE = 0x10;
     const string T_MOBY = @"MobyPharma";
     const string T_ORC = @"^F.rmulaCerta - Or.amentos";
     const string T_FUNDO = @"^F.rmulaCerta - Receitas"; // fica aberta ao fundo e nao participa
@@ -289,6 +289,29 @@ public class Robo
             Regex.Replace(detalhe ?? "", @"[;\r\n]+", " ") }) + "\r\n", Encoding.UTF8);
     }
 
+    // Consulta = OK e Cancelar apagados: nao ha nada pendente de gravar nessa janela.
+    static bool EmConsulta(Janela orc)
+    {
+        var ok = Botoes(orc.H, "OK"); var ca = Botoes(orc.H, "Cancelar");
+        return ok.Count == 1 && ca.Count == 1 && !ok[0].Habilitado && !ca[0].Habilitado;
+    }
+
+    // A janela Orcamentos continua aberta atras do MobyPharma e impediria a proxima repeticao.
+    // So e fechada em consulta, quando ja nao ha o que perder.
+    void FechaOrcamentos(Janela moby)
+    {
+        bool pediu = false;
+        Espera(delegate
+        {
+            var f = Frente();
+            if (f == null) return false;
+            if (f.H == moby.H) return true;
+            if (!Casa(f.Titulo, T_ORC)) throw new ParadaException("Tela que eu nao conheco ao fechar: " + Descreve(f));
+            if (!pediu && EmConsulta(f)) { pediu = true; Postar(f.H, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); }
+            return false;
+        }, "a volta para o MobyPharma");
+    }
+
     // ---------- o roteiro ----------
     public bool Executa(Pedido p, bool gravar)
     {
@@ -343,11 +366,13 @@ public class Robo
                         Espera(delegate
                         {
                             var f = Frente();
-                            if (f == null || Casa(f.Titulo, T_ORC)) return false;
-                            if (f.H == moby.H) return true;
+                            if (f == null) return false;
+                            if (f.H == moby.H || (Casa(f.Titulo, T_ORC) && EmConsulta(f))) return true;
+                            if (Casa(f.Titulo, T_ORC)) return false;
                             if (Controles(f.H).Exists(delegate(Controle c) { return Limpa(c.Texto).IndexOf("confirma cancelamento") >= 0; })) { Clica(f, "Sim"); return false; }
                             throw new ParadaException("Tela que eu nao conheco ao cancelar: " + Descreve(f));
                         }, "o fim do cancelamento");
+                        FechaOrcamentos(moby);
                         Registra(p, "ENSAIO", string.Join(" | ", avisos.ToArray()));
                         diz("Ensaio completo em " + (int)relogio.Elapsed.TotalSeconds + " s: cheguei em \"Dados corretos?\", respondi Nao e cancelei. Nada foi gravado.");
                         return true;
@@ -389,11 +414,7 @@ public class Robo
             }
 
             Registra(p, "GRAVADO", string.Join(" | ", avisos.ToArray()));
-            // A janela Orcamentos pode fechar sozinha ou esperar o OK.
-            Thread.Sleep(1500);
-            var orc = Ache(T_ORC);
-            if (orc != null && orc.Ativa && Botoes(orc.H, "OK").Exists(delegate(Controle c) { return c.Habilitado; })) Clica(orc, "OK");
-            Espera(delegate { var f = Frente(); return f != null && f.H == moby.H; }, "a volta para o MobyPharma");
+            FechaOrcamentos(moby);
             diz("Gravado o orcamento " + orcamento + (preco == "" ? "" : ", " + preco) + ", em " + (int)relogio.Elapsed.TotalSeconds + " s.");
             diz("Confira se ele apareceu no pedido. Encaminhar ao CRM e enviar ao cliente continuam com uma pessoa.");
             return true;
