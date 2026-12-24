@@ -27,7 +27,7 @@ class Falso {
         E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true);
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
         B(orc, "&OK", 600, 5, delegate { if (gravou) { L("orc=OK"); orc.Close(); } else orc.BeginInvoke((Action)Fluxo); });
-        B(orc, "&Cancelar", 600, 40, delegate { L("orc=Cancelar"); orc.Close(); });
+        B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); orc.Close(); } }); });
         orc.Shown += delegate { orc.BeginInvoke((Action)delegate { Requisicao(cli, rep); }); };
         orc.ShowDialog();
     }

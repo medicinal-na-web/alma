@@ -339,6 +339,15 @@ public class Robo
                         Clica(j, "Nao");
                         Espera(delegate { var f = Frente(); return f != null && Casa(f.Titulo, T_ORC); }, "a volta para a janela Orcamentos");
                         Clica(Ache(T_ORC), "Cancelar");
+                        // "Dados nao gravados. Confirma cancelamento?" Sim = descartar. So responde se ler a pergunta.
+                        Espera(delegate
+                        {
+                            var f = Frente();
+                            if (f == null || Casa(f.Titulo, T_ORC)) return false;
+                            if (f.H == moby.H) return true;
+                            if (Controles(f.H).Exists(delegate(Controle c) { return Limpa(c.Texto).IndexOf("confirma cancelamento") >= 0; })) { Clica(f, "Sim"); return false; }
+                            throw new ParadaException("Tela que eu nao conheco ao cancelar: " + Descreve(f));
+                        }, "o fim do cancelamento");
                         Registra(p, "ENSAIO", string.Join(" | ", avisos.ToArray()));
                         diz("Ensaio completo em " + (int)relogio.Elapsed.TotalSeconds + " s: cheguei em \"Dados corretos?\", respondi Nao e cancelei. Nada foi gravado.");
                         return true;
