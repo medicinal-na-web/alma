@@ -2,7 +2,7 @@
 
 Faz a parte repetitiva: com o pedido já aberto pelo CRM, clica em Nova Fórmula, informa a requisição, passa pelos avisos e para quando o orçamento está gravado. **Não encaminha ao CRM e não envia nada ao cliente.** Não usa IA nem o mouse: aciona os botões pelo nome.
 
-**Situação em 24/12/2026:** o ensaio completo passou no MobyPharma de verdade (servidor 208, pedido de teste do próprio Ricardo): de Nova Fórmula a "Dados corretos?" em 13 segundos, sem gravar. As telas depois da gravação só foram testadas em telas de mentira. Não está em uso.
+**Situação em 24/12/2026:** gravou de verdade uma repetição igual no servidor 208, no pedido de teste do próprio Ricardo (orçamento 246253, 17 segundos). A mudança da quantidade de cápsulas só foi testada em telas de mentira. Não está em uso.
 
 ## Onde roda
 
@@ -22,6 +22,10 @@ O robô se recusa a começar, ou para e deixa a tela como está, quando:
 
 Tudo fica em `registro.csv`. Para parar: Ctrl+C, ou um arquivo `PARAR.txt` na pasta.
 
+## Mudar a quantidade de cápsulas
+
+Preencher a coluna `capsulas` da `fila.csv` (vazia = igual à requisição). O robô só aceita as quantidades de `capsulas_permitidas` no `config.txt`, troca o número na janela Volume-Base e, antes de "Dados corretos?", confere se a fórmula mostra a quantidade nova. Se não mostrar, para. Dose, componente e forma não são alterados pelo robô.
+
 ## Uso
 
 1. Copiar a pasta para o servidor. Copiar `config.exemplo.txt` para `config.txt` e `fila.exemplo.csv` para `fila.csv` e preencher.
@@ -37,7 +41,8 @@ Se o Windows recusar o script, é o TI quem libera; não contornar.
 
 ## Falta confirmar no sistema de verdade
 
-- As telas depois de "Dados corretos?" = Sim (Embalagem até Retirada).
+- Mudança de cápsulas: se o campo Contém e o preço acompanham a quantidade digitada na janela Volume-Base.
+- O fechamento automático da janela Orçamentos no fim, incluído depois da gravação real.
 - Título do aviso "inclusão manual", que não apareceu no ensaio (o pedido não tinha receita anexada).
 - A resposta automática a "Dados não gravados. Confirma cancelamento?", incluída depois do ensaio e testada só em tela de mentira.
 - Regra de item controlado: validar com o farmacêutico.

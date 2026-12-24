@@ -17,12 +17,14 @@ public class ParadaException : Exception { public ParadaException(string m) : ba
 public class Pedido
 {
     public string NumeroPedido, Requisicao, Serie, Cliente, ClientePedido, ItensControlados, ItensSemCadastro;
+    public string Capsulas = ""; // vazio = mesma quantidade da requisicao
 }
 
 public class Config
 {
     public string CodigoFuncionario = "";
     public string ClientesLiberados = "";
+    public string CapsulasPermitidas = ""; // vazio = nao muda quantidade
     public int EsperaTelaSegundos = 40;
     public int PausaMs = 700;
     public string PastaRegistro = ".";
@@ -235,7 +237,28 @@ public class Robo
         foreach (char c in valor) Enviar(campo.H, WM_CHAR, new IntPtr(c), new IntPtr(1), 2, 3000, out r);
         Thread.Sleep(200);
         string lido = Texto(campo.H).Trim();
-        if (lido.TrimStart('0') != valor.TrimStart('0')) throw new ParadaException("Digitei " + valor + " e a tela mostra \"" + lido + "\".");
+        if (lido.TrimStart('0') != valor.TrimStart('0') && (Numero(lido) < 0 || Numero(lido) != Numero(valor))) throw new ParadaException("Digitei " + valor + " e a tela mostra \"" + lido + "\".");
+    }
+
+    // "1.090,00" -> 1090. Devolve -1 se nao for numero.
+    static decimal Numero(string s)
+    {
+        decimal n;
+        return decimal.TryParse((s ?? "").Trim().Replace(".", "").Replace(",", "."), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out n) ? n : -1;
+    }
+
+    // Troca a quantidade na janela "Volume-Base" e devolve os campos da formula que mostravam a quantidade antiga.
+    List<IntPtr> TrocaCapsulas(Janela j, string capsulas)
+    {
+        var campos = Campos(j.H, true);
+        if (campos.Count != 1 || Numero(campos[0].Texto) <= 0) throw new ParadaException("Nao achei um campo unico com a quantidade em " + Descreve(j));
+        decimal antes = Numero(campos[0].Texto);
+        var iguais = new List<IntPtr>();
+        foreach (var c in Campos(Ache(T_ORC).H, false)) if (Numero(c.Texto) == antes) iguais.Add(c.H);
+        if (iguais.Count == 0) throw new ParadaException("A quantidade " + antes + " nao aparece na formula.");
+        Escreve(j, campos[0], capsulas);
+        diz("Quantidade: de " + (int)antes + " para " + capsulas);
+        return iguais;
     }
 
     // Os campos de cima para baixo; devolve a primeira linha com pelo menos n campos lado a lado.
@@ -271,6 +294,12 @@ public class Robo
         if (Array.IndexOf(c.ClientesLiberados.Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries), p.Cliente) < 0)
             throw new ParadaException("Cliente fora da lista liberada para teste (clientes_liberados).");
         if (!Regex.IsMatch(c.CodigoFuncionario, @"^\d+$")) throw new ParadaException("Falta o codigo_funcionario na configuracao.");
+        if (!string.IsNullOrEmpty(p.Capsulas))
+        {
+            if (!Regex.IsMatch(p.Capsulas, @"^[1-9]\d{0,2}$")) throw new ParadaException("Quantidade de capsulas invalida na fila: " + p.Capsulas);
+            if (Array.IndexOf((c.CapsulasPermitidas ?? "").Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries), p.Capsulas) < 0)
+                throw new ParadaException("A quantidade " + p.Capsulas + " nao esta em capsulas_permitidas. Vai para o vendedor.");
+        }
         // GRAVANDO sem GRAVADO depois = parou no meio: tambem nao repete, uma pessoa confere.
         if (File.Exists(registro))
             foreach (string l in File.ReadAllLines(registro, Encoding.UTF8))
@@ -323,7 +352,7 @@ public class Robo
             EscolheRequisicao(p);
             ConfereFormula(p);
 
-            bool passouFuncionario = false; var vezes = new Dictionary<string, int>();
+            bool passouFuncionario = false; List<IntPtr> quantidade = null; bool trocar = !string.IsNullOrEmpty(p.Capsulas); var vezes = new Dictionary<string, int>();
             Clica(Ache(T_ORC), "OK");
             string anterior = "";
             var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
@@ -357,6 +386,9 @@ public class Robo
                     foreach (var c in Controles(j.H))
                         if (!c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("dados corretos") < 0)
                             throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
+                    // Trocou a quantidade: a formula tem de mostrar a nova antes de qualquer Sim.
+                    if (trocar && (quantidade == null || !quantidade.Exists(delegate(IntPtr h) { return Numero(Texto(h)) == Numero(p.Capsulas); })))
+                        throw new ParadaException("Pedi " + p.Capsulas + " capsulas e a formula nao mostra essa quantidade.");
                     if (!gravar)
                     {
                         Clica(j, "Nao");
@@ -406,6 +438,7 @@ public class Robo
                         foreach (var c in Campos(j.H, false)) if (Regex.IsMatch(c.Texto, @"\d,\d\d")) m.Add(c.Texto.Trim());
                         if (m.Count > 0) preco = m[m.Count - 1];
                     }
+                    if (trocar && regra.Nome == "Quanto contem") { quantidade = TrocaCapsulas(j, p.Capsulas); agora = Assinatura(j); }
                     diz(regra.Nome + ": " + regra.Botao);
                     Clica(j, regra.Botao);
                 }

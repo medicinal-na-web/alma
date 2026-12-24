@@ -1,7 +1,7 @@
 // Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
 class Falso {
-    static string cen, log; static Form moby, orc; static Button bok, bca;
+    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem;
     static void Consulta() { bok.Enabled = bca.Enabled = false; } // no sistema real a janela Orcamentos fica aberta, em consulta
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
@@ -25,7 +25,7 @@ class Falso {
     static void Nova() {
         if (cen == "ia") D("Aviso", "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?", "&Sim", "&Não");
         orc = J("FórmulaCerta - Orçamentos 6.0.1148", 800, 450);
-        E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true);
+        E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true); contem = E(orc, "", 5, 80, true); E(orc, "1,00", 80, 80, true);
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
         bok = B(orc, "&OK", 600, 5, delegate { orc.BeginInvoke((Action)Fluxo); });
         bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
@@ -42,7 +42,7 @@ class Falso {
             if (y == 75) r.CheckedChanged += delegate { if (r.Checked && fi == null) { fi = E(g, "0001", 200, 30, true); n = E(g, "", 270, 30, true); s = E(g, "0", 340, 30, true); n.MaxLength = 6; } }; }
         B(f, "&OK", 5, 220, delegate { L("req=" + n.Text + "-" + s.Text); f.Close(); }); B(f, "&Cancelar", 200, 220, null);
         f.ShowDialog();
-        System.Threading.Thread.Sleep(400); cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM";
+        System.Threading.Thread.Sleep(400); contem.Text = "90,00"; cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM";
     }
     static void Fluxo() {
         D("Cadastro de Clientes", "cadastro", "&Atualizar", "&Cancelar");
@@ -56,7 +56,9 @@ class Falso {
         if (cen == "desconhecida") D("Interações graves", "Risco", "&Continuar", "&Cancelar");
         if (cen == "travada") { System.Threading.Thread.Sleep(12000); return; }
         D("Componente", "", "&Sim", "&Não", "Cancelar");
-        D("Volume-Base 1,00 UN", "90,00", "&Ok", "&Cancelar");
+        var vb = J("Volume-Base 1,00 UN", 420, 200); var q = E(vb, contem.Text, 5, 5, true);
+        B(vb, "&Ok", 5, 80, delegate { if (cen != "naomudou") contem.Text = decimal.Parse(q.Text.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); vb.Close(); });
+        B(vb, "&Cancelar", 200, 80, null); vb.ShowDialog(); L("contem=" + contem.Text);
         if (D("Confirmação", cen == "outraconfirmacao" ? "Excluir a fórmula?" : "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
         L("GRAVOU");
         D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");

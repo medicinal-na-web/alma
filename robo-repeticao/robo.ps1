@@ -23,6 +23,7 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Pasta 'config.txt'))) {
         switch ($Matches[1]) {
             'codigo_funcionario' { $cfg.CodigoFuncionario = $Matches[2] }
             'clientes_liberados' { $cfg.ClientesLiberados = $Matches[2] }
+            'capsulas_permitidas' { $cfg.CapsulasPermitidas = $Matches[2] }
             'espera_segundos'    { $cfg.EsperaTelaSegundos = [int]$Matches[2] }
         }
     }
@@ -34,8 +35,9 @@ $p = New-Object Pedido
 $p.NumeroPedido = $f.pedido; $p.Requisicao = $f.requisicao; $p.Serie = $f.serie
 $p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
 $p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
+if ($f.PSObject.Properties['capsulas']) { $p.Capsulas = $f.capsulas }
 
-Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), modo: $Modo"
+Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), modo: $Modo"
 if ($Modo -eq 'gravar') {
     $r = Read-Host 'Isto GRAVA um orcamento no Formula Certa. Digite GRAVAR para seguir'
     if ($r -cne 'GRAVAR') { Write-Host 'Cancelado.'; exit 1 }
