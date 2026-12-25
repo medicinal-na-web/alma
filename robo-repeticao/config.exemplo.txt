@@ -4,3 +4,5 @@ clientes_liberados =
 espera_segundos = 40
 # Quantidades de capsulas que o robo pode usar quando a fila pedir outra (validar com o farmaceutico). Vazio = nao muda.
 capsulas_permitidas =
+# Endereco da fila no n8n (fluxo ALMA - Fila de repeticao: atende o robo). A chave NAO vai aqui: .\fila.ps1 -GuardarChave
+fila_url =

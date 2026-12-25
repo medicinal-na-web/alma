@@ -91,8 +91,22 @@ Testado em 24/12/2026 no pedido do próprio Ricardo: orçamento 246254 gravado, 
 
 A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o total esperados são a soma do que o `registro.csv` mostra gravado no pedido; se o pedido tiver item que o robô não gravou, o `enviar.ps1` vê a diferença e para. O robô não pergunta mais o número do pedido, porque o `crm.ps1` acabou de abri-lo por esse número. A consulta 2 continua à parte, porque os dados levam de 5 a 10 minutos para chegar à réplica.
 
-**Ensaio real em 25/12/2026, 12:36, no servidor 208 e no pedido do Ricardo:** abriu pelo CRM e repetiu 909040 e 224449 até "Dados corretos?" em 40 segundos, sem gravar e sem perguntas. **Ciclo completo de verdade às 12:39, com autorização do Ricardo para esse caso:** 959439 (com o aviso de dosagem) gravada no orçamento 246257, R$ 81,00; mensagem com os cinco orçamentos do pedido (R$ 633,00) entregue no número dele às 12:41; CRM livre; 65 segundos ao todo. As paradas foram testadas com etapas de mentira (`testes/testar-ciclo.sh`, 17 casos). O ensaio deixa o pedido aberto no MobyPharma: acionar Encaminhar CRM e rodar o `liberar.ps1`.
+**Ensaio real em 25/12/2026, 12:36, no servidor 208 e no pedido do Ricardo:** abriu pelo CRM e repetiu 909040 e 224449 até "Dados corretos?" em 40 segundos, sem gravar e sem perguntas. **Ciclo completo de verdade às 12:39, com autorização do Ricardo para esse caso:** 959439 (com o aviso de dosagem) gravada no orçamento 246257, R$ 81,00; mensagem com os cinco orçamentos do pedido (R$ 633,00) entregue no número dele às 12:41; CRM livre; 65 segundos ao todo. As paradas foram testadas com etapas de mentira (`testes/testar-ciclo.sh`, 17 casos). Desde então o ensaio termina devolvendo o pedido ao CRM e liberando a tela (feito à mão uma vez; pelo `ciclo.ps1`, ainda não rodou no servidor).
 
 **Chrome atrás de outra janela (25/12):** ele para de se atualizar e o robô não vê o total novo. O `comum.ps1` agora minimiza e maximiza o Chrome para trazê-lo à frente. Funcionou no `enviar.ps1` e no `liberar.ps1` e no `crm.ps1`.
 
-**Falta:** a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.
+## Fila (`fila.ps1`)
+
+1. Alguém (depois, a Mônica) põe linhas na tabela do n8n `ALMA fila repeticao`: pedido, requisicao, serie, capsulas (vazio = igual), modo (`ensaio`, `gravar` ou `enviar`) e status `NOVO`. Uma linha por fórmula.
+2. O fluxo `UX2uJETeNQnBBQPW` confere no banco, só com SELECT: cliente, item controlado, cadastro, Q.S.P. e telefone. Marca `PRONTO` ou `VENDEDOR`, com o motivo. Se uma fórmula não serve, o pedido inteiro vai ao vendedor.
+3. No servidor 208, o `fila.ps1` pede o próximo pedido ao fluxo `MQH0VTpnDY1kOyKc`, roda o `ciclo.ps1 -PelaFila` e devolve o resultado: `FEITO` ou `PAROU`.
+
+- `.\fila.ps1` só ensaia; `-Gravar` pode gravar; `-Gravar -Enviar` pode enviar, com uma confirmação no começo que vale para a sessão. Vale sempre o menor entre a linha da fila e a sessão. `-Uma` atende um pedido e termina. `PARAR.txt` ou Ctrl+C param.
+- Se um pedido para, a fila inteira para. Linha `PEGO` sem resultado bloqueia as próximas até uma pessoa conferir e corrigir o status na tabela.
+- Clientes liberados: lista no nó `Decidir` e no `config.txt`. Em teste, só o cadastro do Ricardo.
+- Chave: credencial Header Auth do n8n chamada `ALMA - Robo da fila`, cabeçalho `X-Alma-Fila`. No servidor, `.\fila.ps1 -GuardarChave` guarda cifrada para o usuário do Windows. O `fila_url` do `config.txt` é o endereço de produção do webhook.
+- O telefone fica na tabela só enquanto o pedido está na fila; sai quando ele termina.
+
+**Situação em 25/12/2026:** os dois fluxos estão inativos e foram testados à mão no n8n; o `fila.ps1` só com fila de mentira (`testes/testar-fila.sh`, 14 casos). Falta criar a chave, copiar para o servidor, publicar e ensaiar.
+
+**Falta:** atendimento Novo ou de outro vendedor, queda de login, usuário próprio.

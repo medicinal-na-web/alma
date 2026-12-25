@@ -7,7 +7,6 @@ param([Parameter(Mandatory = $true)][ValidatePattern('^\d{6,10}$')][string]$Pedi
     [switch]$Enviar, [int]$Espera = 40)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'comum.ps1')
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);'
 $quero = (@($Orcamentos -split '[ ,;]+' | Where-Object { $_ }) | Sort-Object) -join ','
 $log = Join-Path $PSScriptRoot 'enviados.csv'; $chave = "$Pedido;$quero"; $clicou = $false
 
@@ -17,12 +16,7 @@ function Digitos($t) { "$t" -replace '\D', '' }
 
 try {
     if ($Enviar -and (Test-Path $log) -and @(Get-Content $log | Where-Object { $_ -like "*;$chave;*" }).Count) { throw 'Este orcamento ja foi enviado, ou a tentativa ficou pela metade. Nao repito.' }
-    if ((NovaFormula) -eq $true) {
-        $m = @(Janela 'MobyPharma')[0]; $b = @(Todos $m | Where-Object { "$($_.Current.Name)" -replace '&', '' -eq 'Encaminhar CRM' })
-        if ($b.Count -ne 1 -or !$b[0].Current.IsEnabled) { throw 'Nao achei Encaminhar CRM liberado no MobyPharma.' }
-        [void][W.U]::PostMessageW([IntPtr]$b[0].Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Diz 'Acionei Encaminhar CRM'
-        [void](Aguarda 'o MobyPharma devolver o pedido' { (NovaFormula) -eq $false })
-    }
+    VoltaAoCRM
     $crm = Dono; $titulo = '^Deseja enviar informa..es ao cliente'
     if (!(Um $CT::Text $titulo)) {
         $tres = Aguarda "o atendimento $Pedido aberto, com total $Total" { $k = @(Cartoes); if ($k.Count -eq 1 -and (Textos $k[0]) -contains $Total) { Aberto $Pedido } }

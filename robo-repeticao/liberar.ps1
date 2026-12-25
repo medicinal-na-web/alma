@@ -4,7 +4,7 @@ param([Parameter(Mandatory = $true)][ValidatePattern('^\d{6,10}$')][string]$Pedi
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'comum.ps1')
 try {
-    $crm = Dono
+    VoltaAoCRM; $crm = Dono # depois de um ensaio o pedido ainda esta aberto no MobyPharma
     $tres = Aguarda "o atendimento $Pedido aberto" { Aberto $Pedido }
     Escolhe $tres 'Pausar'
     [void](Aguarda 'a pergunta de pausar' { $x = Textos $crm; ($x -contains 'Deseja pausar esse atendimento?') -and @($x -match '^Aguardando Confirma..o$').Count })

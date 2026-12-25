@@ -16,7 +16,7 @@ X
   echo "ordem:$(tr '\n' ' ' <$d/ordem.txt)" >>$d/saida.txt
   if [ $rc = $5 ] && grep -qE -- "$6" $d/saida.txt && ! grep -qE -- "$7" $d/saida.txt; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/saida.txt; falhas=1; fi; rm -rf $d; }
 T='-Telefone 44999999999'
-caso ensaio '10000001' '' - 0 'ordem:crm robo $' 'gravar -Pedido|PAREI'
+caso ensaio '10000001' '' - 0 'ordem:crm robo liberar $' 'gravar -Pedido|PAREI'
 caso tudo "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 0 'ordem:crm robo enviar liberar $' 'PAREI'
 caso parametros "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 0 'enviar 10000001 -Orcamentos 501,502 -Total 1.192,50 -Telefone 44999999999 -Enviar' 'PAREI'
 caso soma-anteriores "10000001 $T -Gravar" 'GRAVAR' - 0 'Orcamentos 499,501,502 -Total 1.372,50' 'PAREI|-Enviar' 'q;10000001;99;0;GRAVADO;499;R$180,00;'

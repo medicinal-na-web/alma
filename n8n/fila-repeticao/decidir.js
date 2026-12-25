@@ -1,0 +1,30 @@
+// Diz se cada linha pode ir ao robo. Na duvida, vai para o vendedor, com o motivo. Um pedido so segue inteiro.
+const CLIENTES_LIBERADOS = ['53']; // em teste: so o cadastro do Ricardo. Mudar aqui e no config.txt do robo.
+const linhas = $('Linhas novas').all().map(i => i.json);
+const achado = {};
+for (const i of $input.all()) if (i.json.ID) achado[String(i.json.ID)] = i.json;
+const t = v => String(v ?? '').trim();
+const saida = linhas.map(l => {
+  const a = achado[String(l.id)]; let motivo = '';
+  const fone = t(a && a.TELEFONE).replace(/\D/g, '').replace(/^0+/, '');
+  if (!a) motivo = 'Nao achei a requisicao (ou numero invalido na fila).';
+  else if (!['ensaio', 'gravar', 'enviar'].includes(t(l.modo))) motivo = 'Modo invalido na fila.';
+  else if (t(a.CLIENTE) === '' || t(a.CLIENTE) !== t(a.CLIENTE_PEDIDO)) motivo = 'O cliente da requisicao nao e o cliente do pedido.';
+  else if (!CLIENTES_LIBERADOS.includes(t(a.CLIENTE))) motivo = 'Cliente fora da lista liberada para teste.';
+  else if (Number(a.CONTROLADOS) !== 0) motivo = 'Tem item controlado.';
+  else if (Number(a.SEM_CADASTRO) !== 0) motivo = 'Tem item sem cadastro: nao da para saber se e controlado.';
+  else if (!['S', 'N'].includes(t(a.QSP))) motivo = 'Q.S.P. da requisicao original nao esta claro.';
+  else if (t(l.capsulas) !== '' && !/^[1-9]\d{0,2}$/.test(t(l.capsulas))) motivo = 'Quantidade de capsulas invalida.';
+  else if (!/^\d{10,11}$/.test(fone)) motivo = 'Pedido sem telefone valido.';
+  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', telefone: fone };
+});
+for (const s of saida) {
+  const mesmas = saida.filter(x => x.pedido === s.pedido);
+  if (!s.motivo && mesmas.some(x => x.id !== s.id && x.chave === s.chave)) s.motivo = 'A mesma formula esta duas vezes na fila deste pedido.';
+  if (!s.motivo && mesmas.some(x => x.modo !== s.modo)) s.motivo = 'O pedido tem linhas com modos diferentes.';
+}
+return saida.map(s => {
+  const outra = saida.find(x => x.pedido === s.pedido && x.motivo);
+  const motivo = s.motivo || (outra ? 'Outra formula do mesmo pedido precisa do vendedor.' : '');
+  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, telefone: motivo ? '' : s.telefone } };
+});

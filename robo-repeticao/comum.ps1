@@ -1,5 +1,6 @@
 # Funcoes comuns de crm.ps1 e enviar.ps1: le o Chrome e o MobyPharma pela automacao do Windows, sem mouse.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);'
 $AE = [Windows.Automation.AutomationElement]; $CT = [Windows.Automation.ControlType]; $relogio = [Diagnostics.Stopwatch]::StartNew()
 
 function Diz($t) { Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-Date), $t) }
@@ -31,6 +32,13 @@ function Dono { # janelas do Chrome com a tela Atendimentos; tem de haver uma so
     # Com outra janela por cima o Chrome para de se atualizar (visto em 25/12): minimizar e maximizar traz ele para a frente.
     $w = $c[0].GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern); $w.SetWindowVisualState('Minimized'); Start-Sleep -Milliseconds 700; $w.SetWindowVisualState('Maximized')
     $c[0]
+}
+function VoltaAoCRM { # se houver pedido aberto no MobyPharma, devolve ao CRM. Nao grava nem envia nada
+    if ((NovaFormula) -ne $true) { return }
+    $m = @(Janela 'MobyPharma')[0]; $b = @(Todos $m | Where-Object { "$($_.Current.Name)" -replace '&', '' -eq 'Encaminhar CRM' })
+    if ($b.Count -ne 1 -or !$b[0].Current.IsEnabled) { throw 'Nao achei Encaminhar CRM liberado no MobyPharma.' }
+    [void][W.U]::PostMessageW([IntPtr]$b[0].Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Diz 'Acionei Encaminhar CRM'
+    [void](Aguarda 'o MobyPharma devolver o pedido' { (NovaFormula) -eq $false })
 }
 function Aberto($Pedido) { # os tres pontinhos, se o atendimento deste pedido estiver aberto para trabalhar
     $m = @(Menu3); $k = @(Cartoes) # a setinha de 40 px so existe fora do modo consulta
