@@ -34,12 +34,12 @@ A coluna `qsp` da `fila.csv` vem da consulta 1 e repete o que está na requisiç
 
 Uma linha da `fila.csv` para cada requisição e série, todas com o mesmo pedido. O robô confere todas antes de começar (uma recusada = não começa nenhuma), repete uma por vez e, no fim, mostra a lista de orçamentos para o `enviar.ps1`. Se parar no meio, avisa PEDIDO INCOMPLETO: não enviar; completar o que falta com `-Linha <n>`. `-Pedido <número>` escolhe outro pedido da fila.
 
-**Ensaio real em 25/12/2026, sem gravar, no pedido do próprio Ricardo:** 909040 (espécie 2, Q.S.P. Sim) e 224449 (Q.S.P. Não) em sequência, com um só comando, em 37 segundos. Nova Fórmula fica liberada entre uma e outra. Antes de "Dados corretos?", o robô lê a caixa Q. S. P. da fórmula e confere com o original. Falta gravar duas de verdade.
+**Ensaio real em 25/12/2026, sem gravar, no pedido do próprio Ricardo:** 909040 (espécie 2, Q.S.P. Sim) e 224449 (Q.S.P. Não) em sequência, com um só comando, em 37 segundos. Nova Fórmula fica liberada entre uma e outra. Antes de "Dados corretos?", o robô lê a caixa Q. S. P. da fórmula e confere com o original. **Gravação real às 12:23, com autorização do Ricardo para esse caso:** as duas em um comando, orçamentos 246255 (26 s) e 246256 (22 s). O pedido, com quatro orçamentos (R$ 552,00), foi enviado ao número dele e entregue às 12:28.
 
 Visto no mesmo dia:
 
 - Com anexo no pedido aparece "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?" (o texto não é legível): o robô responde Sim, só logo depois de Nova Fórmula.
-- "DOSAGEM ULTRAPASSADA!" (OK e Cancelar), na 959439. Regra do Ricardo (25/12): aceitar quando a repetição é igual à original. O robô aciona OK, segue e deixa o aviso no `registro.csv`. Se a quantidade de cápsulas mudou, para. A consulta 2 confere, depois, se as doses gravadas são as mesmas. Testado só nas telas de mentira; o farmacêutico ainda precisa validar.
+- "DOSAGEM ULTRAPASSADA!" (OK e Cancelar), na 959439. Regra do Ricardo (25/12): aceitar quando a repetição é igual à original. O robô aciona OK, segue e deixa o aviso no `registro.csv`. Se a quantidade de cápsulas mudou, para. A consulta 2 confere, depois, se as doses gravadas são as mesmas. No ensaio real de 25/12 a 959439 passou pelo aviso e chegou a "Dados corretos?", sem gravar; o farmacêutico ainda precisa validar.
 - O primeiro acionamento do menu do CRM depois de Encaminhar CRM se perdeu duas vezes: `comum.ps1` agora repete a abertura do menu. A repetição ainda não foi exercida.
 
 ## Uso
@@ -84,5 +84,7 @@ Testes: `testes/testar.sh` (Linux, com wine e mono). Dados reais de cliente não
 Testado em 24/12/2026 no pedido do próprio Ricardo: orçamento 246254 gravado, mensagem com 246253 e 246254 (R$ 360,00) entregue às 21h28 no número dele, CRM livre às 21h29. `comum.ps1` tem as funções comuns.
 
 **Ainda não provado:** os quatro passos seguidos por um só comando. No teste, Encaminhar CRM e a abertura da tela de envio foram acionados pelos mesmos comandos, mas à parte, e o `crm.ps1` foi reorganizado depois do último teste dele.
+
+**Chrome atrás de outra janela (25/12):** ele para de se atualizar e o robô não vê o total novo. O `comum.ps1` agora minimiza e maximiza o Chrome para trazê-lo à frente. Funcionou no `enviar.ps1` e no `liberar.ps1`; o `crm.ps1` ainda não rodou com essa mudança.
 
 **Falta:** o comando único, a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.

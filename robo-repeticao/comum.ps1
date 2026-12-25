@@ -28,6 +28,8 @@ function NovaFormula {
 }
 function Dono { # janelas do Chrome com a tela Atendimentos; tem de haver uma so
     $c = @(Janela '^Atendimentos \| F.rmula ?Certa.*Chrome'); if ($c.Count -ne 1) { throw "Preciso de um Chrome com a tela Atendimentos do CRM. Achei $($c.Count)." }
+    # Com outra janela por cima o Chrome para de se atualizar (visto em 25/12): minimizar e maximizar traz ele para a frente.
+    $w = $c[0].GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern); $w.SetWindowVisualState('Minimized'); Start-Sleep -Milliseconds 700; $w.SetWindowVisualState('Maximized')
     $c[0]
 }
 function Aberto($Pedido) { # os tres pontinhos, se o atendimento deste pedido estiver aberto para trabalhar
