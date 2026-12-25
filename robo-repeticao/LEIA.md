@@ -49,3 +49,11 @@ Se o Windows recusar o script, é o TI quem libera; não contornar.
 - Se o contrato com a Fagron permite um robô nas telas.
 
 Testes: `testes/testar.sh` (Linux, com wine e mono). Dados reais de cliente não entram neste repositório.
+
+## Abrir o pedido pelo CRM (`crm.ps1`)
+
+`powershell -nop -ep Bypass -file .\crm.ps1 <pedido> [-Abrir]`. Usa a leitura de tela do Windows (UI Automation) no Chrome já aberto e com login feito, sem mouse. Pesquisa o pedido, confere que é o único da lista, que está Em Atendimento e no nome do usuário do CRM, retoma pelo telefone do cartão (clicar no cartão só consulta) e aciona Abrir Moby. Sem `-Abrir`, para antes. Nunca aciona Enviar orçamento, Finalizar, Pausar nem Transferir.
+
+- Testado em 24/12/2026 no pedido de teste: 8 segundos até o MobyPharma com Nova Fórmula liberada.
+- Precisa começar na lista de atendimentos, em `https://www.formulacerta.app.br/v3#/atendimento` (com `www`), sem atendimento aberto.
+- Falta: ligar ao `robo.ps1`, voltar sozinho à lista, tratar atendimento Novo ou de outro vendedor e queda de login. O mesmo login em outro lugar derruba a sessão.
