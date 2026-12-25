@@ -59,6 +59,7 @@ class Falso {
         else { D("Atenção!", "**DOSE SEMPRE EM MCG**", "&Fechar"); D("Atenção!", "VIT D", "&Fechar"); }
         if (cen == "desconhecida") D("Interações graves", "Risco", "&Continuar", "&Cancelar");
         if (cen == "dosagem") D("Atenção!", "- Dosagem externa máxima: 2,00 %", "&OK", "&Cancelar");
+        if (cen == "outroaviso") D("Atenção!", "Componente vencido", "&OK", "&Cancelar");
         if (cen == "travada") { System.Threading.Thread.Sleep(12000); return; }
         if (cen != "semqsp") cxQsp.Checked = D("Componente", "", "&Sim", "&Não", "Cancelar") == "Sim" && cen != "naomarcou";
         if (cen == "doisqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");

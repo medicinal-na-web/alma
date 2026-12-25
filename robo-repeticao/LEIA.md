@@ -39,7 +39,7 @@ Uma linha da `fila.csv` para cada requisição e série, todas com o mesmo pedid
 Visto no mesmo dia:
 
 - Com anexo no pedido aparece "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?" (o texto não é legível): o robô responde Sim, só logo depois de Nova Fórmula.
-- "DOSAGEM ULTRAPASSADA!" (OK e Cancelar), na 959439: o robô para. Quem decide é uma pessoa, até o Ricardo definir a regra.
+- "DOSAGEM ULTRAPASSADA!" (OK e Cancelar), na 959439. Regra do Ricardo (25/12): aceitar quando a repetição é igual à original. O robô aciona OK, segue e deixa o aviso no `registro.csv`. Se a quantidade de cápsulas mudou, para. A consulta 2 confere, depois, se as doses gravadas são as mesmas. Testado só nas telas de mentira; o farmacêutico ainda precisa validar.
 - O primeiro acionamento do menu do CRM depois de Encaminhar CRM se perdeu duas vezes: `comum.ps1` agora repete a abertura do menu. A repetição ainda não foi exercida.
 
 ## Uso

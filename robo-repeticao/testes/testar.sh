@@ -40,7 +40,9 @@ caso qspnao normal gravar 0 53 0 'Componente=N' 'PAREI|Componente=Sim' '' - 0:N
 caso qspdesconhecido normal gravar 0 53 1 'Nao sei como o Q.S.P.' 'req=|GRAVOU' '' - '0:?'
 caso qspnaoperguntado semqsp gravar 0 53 1 'ficou N e na requisicao original e S' 'GRAVOU' '' - 0:S
 caso qspnaomarcou naomarcou gravar 0 53 1 'ficou N e na requisicao original e S' 'GRAVOU' '' - 0:S
-caso dosagem dosagem gravar 0 53 1 'provavelmente de dosagem.*2,00' 'Atenção!=OK|GRAVOU'
+caso dosagem dosagem gravar 0 53 0 'DOSAGEM ACEITA.*2,00' 'PAREI|Atenção!=Cancelar'
+caso dosagemcapsulas dosagem gravar 0 53 1 'quantidade alterada' 'Atenção!=OK|GRAVOU' '' 60
+caso outroaviso outroaviso gravar 0 53 1 'Aviso que eu nao conheco' 'Atenção!=OK|GRAVOU'
 caso qspduasvezes doisqsp gravar 0 53 1 'mais de uma vez' 'GRAVOU' '' - 0:S
 caso varias varias gravar 0 53 0 '2 formula.s., orcamentos 246199,246200' 'PAREI|INCOMPLETO' '' - 0:N,1:S
 caso variasensaio normal ensaio 0 53 0 'Formula 2 de 2' 'GRAVOU|PAREI' '' - 0:N,1:S

@@ -480,14 +480,19 @@ public class Robo
                     if (regra.DepoisDeGravar != podeTerGravado) throw new ParadaException("Tela fora da ordem esperada: " + Descreve(j));
                     int n; vezes.TryGetValue(regra.Nome, out n); vezes[regra.Nome] = n + 1;
                     if (n + 1 > regra.Maximo) throw new ParadaException("A tela \"" + regra.Nome + "\" apareceu vezes demais.");
-                    // Mesmo titulo, mas com OK e Cancelar: "DOSAGEM ULTRAPASSADA!" (visto em 25/12). Quem decide e uma pessoa.
+                    // Mesmo titulo, mas com OK e Cancelar: "DOSAGEM ULTRAPASSADA!" (visto em 25/12). Regra do Ricardo, 25/12: aceitar quando a
+                    // repeticao e igual a original. O robo nunca altera dose; se a quantidade de capsulas mudou, vai para uma pessoa.
+                    bool dosagem = false;
                     if (regra.Nome == "Aviso do componente" && Botoes(j.H, "Fechar").Count == 0)
                     {
                         var t = new List<string>();
-                        foreach (var c in Controles(j.H)) if (!c.EhBotao && Regex.IsMatch(c.Texto, "dosagem", RegexOptions.IgnoreCase)) t.Add(Regex.Replace(c.Texto, @"\s+", " ").Trim());
-                        throw new ParadaException("O sistema pediu uma decisao, provavelmente de dosagem. Vai para uma pessoa. " + string.Join(" | ", t.ToArray()));
+                        foreach (var c in Controles(j.H)) if (!c.EhBotao && Regex.IsMatch(c.Texto, @"dosagem.*m.xima", RegexOptions.IgnoreCase)) t.Add(Regex.Replace(c.Texto, @"\s+", " ").Trim());
+                        if (t.Count == 0 || Botoes(j.H, "OK").Count != 1 || Botoes(j.H, "Cancelar").Count != 1) throw new ParadaException("Aviso que eu nao conheco: " + Descreve(j));
+                        if (trocar) throw new ParadaException("Dosagem ultrapassada em formula com a quantidade alterada. Vai para uma pessoa. " + t[0]);
+                        dosagem = true; avisos.Add("DOSAGEM ACEITA (repeticao igual): " + t[0]);
+                        diz("Dosagem ultrapassada, aceita por ser repeticao igual: " + t[0]);
                     }
-                    if (regra.Nome == "Aviso do componente")
+                    if (regra.Nome == "Aviso do componente" && !dosagem)
                         foreach (var c in Controles(j.H))
                             if (!c.EhBotao && c.Texto.Trim().Length > 3) avisos.Add(c.Texto.Trim());
                     if (regra.Nome == "Acrescimo e desconto")
@@ -496,7 +501,7 @@ public class Robo
                         foreach (var c in Campos(j.H, false)) if (Regex.IsMatch(c.Texto, @"\d,\d\d")) m.Add(c.Texto.Trim());
                         if (m.Count > 0) preco = m[m.Count - 1];
                     }
-                    string botao = regra.Botao;
+                    string botao = dosagem ? "OK" : regra.Botao;
                     if (regra.Nome == "Q.S.P.?" && p.Qsp == "S")
                     {
                         // Uma pergunta por formula, sobre o ultimo componente. Outra em seguida = nao sei a qual responder Sim.
