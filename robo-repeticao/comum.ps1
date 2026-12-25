@@ -1,0 +1,44 @@
+# Funcoes comuns de crm.ps1 e enviar.ps1: le o Chrome e o MobyPharma pela automacao do Windows, sem mouse.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$AE = [Windows.Automation.AutomationElement]; $CT = [Windows.Automation.ControlType]; $relogio = [Diagnostics.Stopwatch]::StartNew()
+
+function Diz($t) { Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-Date), $t) }
+function Todos($de, $tipo) {
+    $cond = if ($tipo) { New-Object Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $tipo) } else { [Windows.Automation.Condition]::TrueCondition }
+    @($de.FindAll('Descendants', $cond))
+}
+function Aciona($e) { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Aguarda($oque, [scriptblock]$teste) {
+    $fim = (Get-Date).AddSeconds($Espera)
+    do { try { $r = & $teste } catch { $r = $null }; if ($r) { return $r }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $fim)
+    throw "Esperei $Espera s e nao apareceu: $oque"
+}
+function Janela($padrao) {
+    $minha = (Get-Process -Id $PID).SessionId
+    @(Todos1 | Where-Object { $_.Current.Name -match $padrao -and (Get-Process -Id $_.Current.ProcessId).SessionId -eq $minha })
+}
+function Todos1 { @($AE::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) }
+function Cartoes { @(Todos $crm $CT::Group | Where-Object { $_.Current.ClassName -match '(^| )card-novo-atendimento( |$)' }) }
+function Textos($de) { @(Todos $de $CT::Text | ForEach-Object { "$($_.Current.Name)".Trim() } | Where-Object { $_ }) }
+function Menu3 { @(Todos $crm $CT::Button | Where-Object { !"$($_.Current.Name)".Trim() -and $_.Current.ClassName -match 'mat-mdc-icon-button' -and $_.Current.BoundingRectangle.Width -ge 46 }) }
+function NovaFormula {
+    $m = @(Janela 'MobyPharma'); if ($m.Count -ne 1) { return $null }
+    $b = @(Todos $m[0] | Where-Object { $_.Current.Name -replace '&', '' -match '^Nova F.rmula$' })
+    if ($b.Count -eq 1) { $b[0].Current.IsEnabled } else { $null }
+}
+function Dono { # janelas do Chrome com a tela Atendimentos; tem de haver uma so
+    $c = @(Janela '^Atendimentos \| F.rmula ?Certa.*Chrome'); if ($c.Count -ne 1) { throw "Preciso de um Chrome com a tela Atendimentos do CRM. Achei $($c.Count)." }
+    $c[0]
+}
+function Aberto($Pedido) { # os tres pontinhos, se o atendimento deste pedido estiver aberto para trabalhar
+    $m = @(Menu3); $k = @(Cartoes) # a setinha de 40 px so existe fora do modo consulta
+    $seta = @(Todos $crm $CT::Button | Where-Object { !"$($_.Current.Name)".Trim() -and $_.Current.ClassName -match 'mat-mdc-icon-button' -and [Math]::Abs($_.Current.BoundingRectangle.Width - 40) -lt 3 })
+    if ($m.Count -ne 1 -or $seta.Count -lt 1 -or $k.Count -ne 1) { return $null }
+    $t = @(Textos $k[0])
+    if ($t -contains $Pedido -and $k[0].Current.ClassName -match '(^| )em-atendimento( |$)' -and @(Textos $crm | Where-Object { $_ -eq $t[0] }).Count -ge 2) { $m[0] }
+}
+function Escolhe($tres, $nome) { # abre os tres pontinhos e aciona um item pelo nome exato ('.' = letra com acento)
+    Aciona $tres
+    $item = Aguarda "o item $nome" { $i = @(Todos $crm $CT::MenuItem | Where-Object { "$($_.Current.Name)".Trim() -cmatch "^$nome$" }); if ($i.Count -eq 1) { $i[0] } }
+    Aciona $item
+}

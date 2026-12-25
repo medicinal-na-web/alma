@@ -56,4 +56,17 @@ Testes: `testes/testar.sh` (Linux, com wine e mono). Dados reais de cliente não
 
 - Testado em 24/12/2026 no pedido de teste: 8 segundos até o MobyPharma com Nova Fórmula liberada.
 - Precisa começar na lista de atendimentos, em `https://www.formulacerta.app.br/v3#/atendimento` (com `www`), sem atendimento aberto.
-- Falta: ligar ao `robo.ps1`, voltar sozinho à lista, tratar atendimento Novo ou de outro vendedor e queda de login. O mesmo login em outro lugar derruba a sessão.
+- O mesmo login em outro lugar derruba a sessão.
+
+## Ciclo completo
+
+1. `crm.ps1 <pedido> -Abrir`: do CRM ao MobyPharma (8 s).
+2. `robo.ps1 gravar`: repete e grava (24 s).
+3. `enviar.ps1 <pedido> -Orcamentos a,b -Total 360,00 -Telefone <número> -Enviar`: Encaminhar CRM, Enviar orçamento, confere na prévia em texto os orçamentos, o total e o telefone, desmarca o link de pagamento e envia. Sem `-Enviar`, para antes. `enviados.csv` impede enviar duas vezes.
+4. `liberar.ps1 <pedido>`: Pausar com o status sugerido, Aguardando Confirmação. O CRM volta para a lista (3 s).
+
+Testado em 24/12/2026 no pedido do próprio Ricardo: orçamento 246254 gravado, mensagem com 246253 e 246254 (R$ 360,00) entregue às 21h28 no número dele, CRM livre às 21h29. `comum.ps1` tem as funções comuns.
+
+**Ainda não provado:** os quatro passos seguidos por um só comando. No teste, Encaminhar CRM e a abertura da tela de envio foram acionados pelos mesmos comandos, mas à parte, e o `crm.ps1` foi reorganizado depois do último teste dele.
+
+**Falta:** o comando único, a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.
