@@ -26,6 +26,16 @@ Tudo fica em `registro.csv`. Para parar: Ctrl+C, ou um arquivo `PARAR.txt` na pa
 
 Preencher a coluna `capsulas` da `fila.csv` (vazia = igual à requisição). O robô só aceita as quantidades de `capsulas_permitidas` no `config.txt`, troca o número na janela Volume-Base e, antes de "Dados corretos?", confere se a fórmula mostra a quantidade nova. Se não mostrar, para. Dose, componente e forma não são alterados pelo robô.
 
+## Q.S.P. igual ao original
+
+A coluna `qsp` da `fila.csv` vem da consulta 1 e repete o que está na requisição original (S ou N), sem regra por espécie. Conferido no banco (requisições de 20/10 a 17/12/2026): espécies 2, 3 e 4 têm Sim em cerca de 98%, a 5 em 25% e a 1 em 7%. O Sim fica em um único componente, quase sempre o último, e no teste real a tela perguntou uma vez por fórmula. O robô para, sem gravar, se a coluna estiver vazia ou com `?`, se a tela não perguntar quando o original é Sim, ou se perguntar duas vezes.
+
+## Mais de uma requisição no mesmo pedido
+
+Uma linha da `fila.csv` para cada requisição e série, todas com o mesmo pedido. O robô confere todas antes de começar (uma recusada = não começa nenhuma), repete uma por vez e, no fim, mostra a lista de orçamentos para o `enviar.ps1`. Se parar no meio, avisa PEDIDO INCOMPLETO: não enviar; completar o que falta com `-Linha <n>`. `-Pedido <número>` escolhe outro pedido da fila.
+
+**Testado só nas telas de mentira (25/12/2026):** Q.S.P. Sim e várias requisições. Falta o ensaio no servidor, inclusive se as telas de creme e loção são as mesmas das cápsulas e se Nova Fórmula fica liberada entre uma e outra (depois de um ensaio cancelado ela pode ficar apagada).
+
 ## Uso
 
 1. Copiar a pasta para o servidor. Copiar `config.exemplo.txt` para `config.txt` e `fila.exemplo.csv` para `fila.csv` e preencher.

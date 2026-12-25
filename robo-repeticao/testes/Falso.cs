@@ -1,7 +1,7 @@
 // Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
 class Falso {
-    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem;
+    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem; static int vez = 0;
     static void Consulta() { bok.Enabled = bca.Enabled = false; } // no sistema real a janela Orcamentos fica aberta, em consulta
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
@@ -56,7 +56,8 @@ class Falso {
         else { D("Atenção!", "**DOSE SEMPRE EM MCG**", "&Fechar"); D("Atenção!", "VIT D", "&Fechar"); }
         if (cen == "desconhecida") D("Interações graves", "Risco", "&Continuar", "&Cancelar");
         if (cen == "travada") { System.Threading.Thread.Sleep(12000); return; }
-        D("Componente", "", "&Sim", "&Não", "Cancelar");
+        if (cen != "semqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");
+        if (cen == "doisqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");
         var vb = J("Volume-Base 1,00 UN", 420, 200); var q = E(vb, contem.Text, 5, 5, true);
         B(vb, "&Ok", 5, 80, delegate { if (cen != "naomudou") contem.Text = decimal.Parse(q.Text.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); vb.Close(); });
         B(vb, "&Cancelar", 200, 80, null); vb.ShowDialog(); L("contem=" + contem.Text);
@@ -64,7 +65,8 @@ class Falso {
         L("GRAVOU");
         D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
         if (cen == "erronofim") D("Erro", "Falha ao gravar", "OK");
+        if (cen == "falhana2" && ++vez == 2) D("Erro", "Falha ao gravar", "OK");
         D("Acréscimo e Desconto", "R$180,00", "&OK", "&Cancelar", "&Logprix"); D("Retirada", "24/12/2026", "&OK", "&Cancelar", "&Recalcular");
-        D("Orçamento 246199", "Mais Fórmula(s)?", "&Sim", "&Não"); Consulta();
+        D("Orçamento " + (cen == "varias" ? 246199 + vez++ : 246199), "Mais Fórmula(s)?", "&Sim", "&Não"); Consulta();
     }
 }

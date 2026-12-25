@@ -2,8 +2,9 @@
 # Uso:  .\robo.ps1            -> ensaio: vai ate "Dados corretos?", responde Nao e cancela (nao grava)
 #       .\robo.ps1 inspecionar -> so le as janelas abertas e salva em inspecao.txt
 #       .\robo.ps1 gravar      -> grava o orcamento (pede confirmacao)
+# Repete todas as linhas da fila.csv do mesmo pedido: o da primeira linha, ou -Pedido <numero>. -Linha <n> faz so aquela linha.
 # Para parar no meio: Ctrl+C, ou crie um arquivo PARAR.txt nesta pasta.
-param([ValidateSet('ensaio','inspecionar','gravar')][string]$Modo = 'ensaio', [int]$Linha = 1, [string]$Pasta = $PSScriptRoot)
+param([ValidateSet('ensaio','inspecionar','gravar')][string]$Modo = 'ensaio', [int]$Linha = 0, [string]$Pedido = '', [string]$Pasta = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     Write-Host 'Este servidor restringe scripts (modo de linguagem limitado). O TI precisa liberar este robo; nao tente contornar.' -ForegroundColor Red; exit 2
@@ -29,20 +30,26 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Pasta 'config.txt'))) {
     }
 }
 $fila = @(Import-Csv -Path (Join-Path $Pasta 'fila.csv') -Delimiter ';')
-if ($Linha -lt 1 -or $Linha -gt $fila.Count) { Write-Host "A fila.csv nao tem a linha $Linha." -ForegroundColor Red; exit 2 }
-$f = $fila[$Linha - 1]
-$p = New-Object Pedido
-$p.NumeroPedido = $f.pedido; $p.Requisicao = $f.requisicao; $p.Serie = $f.serie
-$p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
-$p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
-if ($f.PSObject.Properties['capsulas']) { $p.Capsulas = $f.capsulas }
-
-Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), modo: $Modo"
+if ($Linha -lt 0 -or $Linha -gt $fila.Count -or !$fila.Count) { Write-Host "A fila.csv nao tem a linha $Linha." -ForegroundColor Red; exit 2 }
+if ($Linha) { $linhas = @($fila[$Linha - 1]) }
+else { if (!$Pedido) { $Pedido = $fila[0].pedido }; $linhas = @($fila | Where-Object { $_.pedido -eq $Pedido }) }
+if (!$linhas.Count) { Write-Host "A fila.csv nao tem o pedido $Pedido." -ForegroundColor Red; exit 2 }
+$formulas = New-Object 'System.Collections.Generic.List[Pedido]'
+foreach ($f in $linhas) {
+    $p = New-Object Pedido
+    $p.NumeroPedido = $f.pedido; $p.Requisicao = $f.requisicao; $p.Serie = $f.serie
+    $p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
+    $p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
+    if ($f.PSObject.Properties['qsp']) { $p.Qsp = "$($f.qsp)".Trim().ToUpper() }
+    if ($f.PSObject.Properties['capsulas']) { $p.Capsulas = $f.capsulas }
+    $formulas.Add($p)
+    Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), Q.S.P.: $($p.Qsp), modo: $Modo"
+}
 if ($Modo -eq 'gravar') {
-    $r = Read-Host 'Isto GRAVA um orcamento no Formula Certa. Digite GRAVAR para seguir'
+    $r = Read-Host "Isto GRAVA $($formulas.Count) orcamento(s) no Formula Certa. Digite GRAVAR para seguir"
     if ($r -cne 'GRAVAR') { Write-Host 'Cancelado.'; exit 1 }
 }
 $dizer = [Action[string]] { param($s) Write-Host ((Get-Date).ToString('HH:mm:ss') + '  ' + $s) }
 $perguntar = [Func[string,bool]] { param($s) return ((Read-Host ($s + ' (S/N)')) -match '^[sS]') }
 $robo = New-Object Robo($cfg, $dizer, $perguntar)
-if ($robo.Executa($p, ($Modo -eq 'gravar'))) { exit 0 } else { exit 1 }
+if ($robo.ExecutaTodas($formulas, ($Modo -eq 'gravar'))) { exit 0 } else { exit 1 }

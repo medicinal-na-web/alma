@@ -17,6 +17,7 @@ public class ParadaException : Exception { public ParadaException(string m) : ba
 public class Pedido
 {
     public string NumeroPedido, Requisicao, Serie, Cliente, ClientePedido, ItensControlados, ItensSemCadastro;
+    public string Qsp = ""; // S ou N, como esta na requisicao original. A tela pergunta uma vez por formula
     public string Capsulas = ""; // vazio = mesma quantidade da requisicao
 }
 
@@ -94,7 +95,7 @@ public class Robo
 
     readonly Config cfg; readonly Action<string> diz; readonly Func<string, bool> pergunta;
     readonly List<string> avisos = new List<string>();
-    string orcamento = "", preco = "";
+    string orcamento = "", preco = ""; IntPtr conferido = IntPtr.Zero;
 
     public Robo(Config c, Action<string> dizer, Func<string, bool> perguntar) { cfg = c; diz = dizer; pergunta = perguntar; }
 
@@ -293,6 +294,7 @@ public class Robo
         if (p.Cliente != p.ClientePedido) throw new ParadaException("O cliente da requisicao nao e o cliente do pedido. Vai para o vendedor.");
         if (Array.IndexOf(c.ClientesLiberados.Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries), p.Cliente) < 0)
             throw new ParadaException("Cliente fora da lista liberada para teste (clientes_liberados).");
+        if (p.Qsp != "S" && p.Qsp != "N") throw new ParadaException("Nao sei como o Q.S.P. esta na requisicao " + p.Requisicao + "-" + p.Serie + " (coluna qsp da fila). Vai para o vendedor.");
         if (!Regex.IsMatch(c.CodigoFuncionario, @"^\d+$")) throw new ParadaException("Falta o codigo_funcionario na configuracao.");
         if (!string.IsNullOrEmpty(p.Capsulas))
         {
@@ -342,9 +344,40 @@ public class Robo
     }
 
     // ---------- o roteiro ----------
+    // Varias formulas no mesmo pedido, uma depois da outra. Confere todas antes de comecar e para na primeira que falhar.
+    public bool ExecutaTodas(List<Pedido> formulas, bool gravar)
+    {
+        var vistas = new Dictionary<string, bool>(); var gravados = new List<string>();
+        try
+        {
+            if (formulas.Count == 0) throw new ParadaException("Nenhuma formula para este pedido na fila.");
+            foreach (var p in formulas)
+            {
+                ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"), gravar);
+                if (p.NumeroPedido != formulas[0].NumeroPedido) throw new ParadaException("As formulas sao de pedidos diferentes.");
+                string chave = p.Requisicao.TrimStart('0') + "-" + int.Parse(p.Serie);
+                if (vistas.ContainsKey(chave)) throw new ParadaException("A requisicao " + chave + " esta duas vezes na fila deste pedido.");
+                vistas[chave] = true;
+            }
+        }
+        catch (ParadaException e) { diz("PAREI: " + e.Message); diz("Nao comecei nenhuma formula."); return false; }
+        for (int i = 0; i < formulas.Count; i++)
+        {
+            if (formulas.Count > 1) diz("--- Formula " + (i + 1) + " de " + formulas.Count);
+            if (!Executa(formulas[i], gravar))
+            {
+                if (formulas.Count > 1) diz("PEDIDO INCOMPLETO: terminei " + i + " de " + formulas.Count + " formulas" + (gravados.Count > 0 ? ", orcamentos " + string.Join(",", gravados.ToArray()) : "") + ". Nao envie ao cliente antes de completar.");
+                return false;
+            }
+            if (gravar) gravados.Add(orcamento);
+        }
+        if (gravar) diz("Pedido completo: " + formulas.Count + " formula(s), orcamentos " + string.Join(",", gravados.ToArray()));
+        return true;
+    }
+
     public bool Executa(Pedido p, bool gravar)
     {
-        var relogio = Stopwatch.StartNew(); bool podeTerGravado = false;
+        var relogio = Stopwatch.StartNew(); bool podeTerGravado = false; orcamento = preco = ""; avisos.Clear();
         try
         {
             ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"), gravar);
@@ -386,6 +419,7 @@ public class Robo
                     foreach (var c in Controles(j.H))
                         if (!c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("dados corretos") < 0)
                             throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
+                    if (p.Qsp == "S" && !vezes.ContainsKey("Q.S.P.?")) throw new ParadaException("A formula original tem Q.S.P. e a tela nao perguntou.");
                     // Trocou a quantidade: a formula tem de mostrar a nova antes de qualquer Sim.
                     if (trocar && (quantidade == null || !quantidade.Exists(delegate(IntPtr h) { return Numero(Texto(h)) == Numero(p.Capsulas); })))
                         throw new ParadaException("Pedi " + p.Capsulas + " capsulas e a formula nao mostra essa quantidade.");
@@ -446,9 +480,16 @@ public class Robo
                         foreach (var c in Campos(j.H, false)) if (Regex.IsMatch(c.Texto, @"\d,\d\d")) m.Add(c.Texto.Trim());
                         if (m.Count > 0) preco = m[m.Count - 1];
                     }
+                    string botao = regra.Botao;
+                    if (regra.Nome == "Q.S.P.?" && p.Qsp == "S")
+                    {
+                        // Uma pergunta por formula, sobre o ultimo componente. Outra em seguida = nao sei a qual responder Sim.
+                        if (n > 0) throw new ParadaException("A tela perguntou o Q.S.P. mais de uma vez.");
+                        botao = "Sim";
+                    }
                     if (trocar && regra.Nome == "Quanto contem") { quantidade = TrocaCapsulas(j, p.Capsulas); agora = Assinatura(j); }
-                    diz(regra.Nome + ": " + regra.Botao);
-                    Clica(j, regra.Botao);
+                    diz(regra.Nome + ": " + botao);
+                    Clica(j, botao);
                 }
                 anterior = agora;
                 fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
@@ -473,6 +514,17 @@ public class Robo
     {
         var moby = Frente();
         if (moby == null || !Casa(moby.Titulo, T_MOBY)) throw new ParadaException("Deixe o MobyPharma aberto, na frente e sem outra janela do sistema. Agora esta " + Descreve(moby));
+        if (conferido == moby.H) // segunda formula em diante: o pedido ja foi conferido, so espera o botao liberar
+            Espera(delegate { var b = Botoes(moby.H, "Nova Formula"); return b.Count == 1 && b[0].Habilitado; }, "Nova Formula liberada para a proxima formula");
+        else ConfereTelaDoPedido(p, moby);
+        conferido = moby.H;
+        diz("Pedido " + p.NumeroPedido + ": abrindo Nova Formula");
+        Clica(moby, "Nova Formula");
+        return moby;
+    }
+
+    void ConfereTelaDoPedido(Pedido p, Janela moby)
+    {
         bool achei = false;
         foreach (var c in Controles(moby.H)) if (Regex.IsMatch(c.Texto, @"(^|\D)" + p.NumeroPedido + @"(\D|$)")) achei = true;
         if (!achei && !pergunta("Nao consigo ler o numero do pedido na tela. O pedido aberto no MobyPharma e o " + p.NumeroPedido + "?"))
@@ -489,9 +541,6 @@ public class Robo
         }
         else if (!pergunta("Nao consigo ler as datas do filtro. A data final do periodo no MobyPharma e hoje, " + hoje + "?"))
             throw new ParadaException("Ajuste a data final do filtro para hoje e abra o pedido de novo pelo CRM.");
-        diz("Pedido " + p.NumeroPedido + ": abrindo Nova Formula");
-        Clica(moby, "Nova Formula");
-        return moby;
     }
 
     void EscolheRequisicao(Pedido p)
