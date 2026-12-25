@@ -38,7 +38,8 @@ function Aberto($Pedido) { # os tres pontinhos, se o atendimento deste pedido es
     if ($t -contains $Pedido -and $k[0].Current.ClassName -match '(^| )em-atendimento( |$)' -and @(Textos $crm | Where-Object { $_ -eq $t[0] }).Count -ge 2) { $m[0] }
 }
 function Escolhe($tres, $nome) { # abre os tres pontinhos e aciona um item pelo nome exato ('.' = letra com acento)
-    Aciona $tres
-    $item = Aguarda "o item $nome" { $i = @(Todos $crm $CT::MenuItem | Where-Object { "$($_.Current.Name)".Trim() -cmatch "^$nome$" }); if ($i.Count -eq 1) { $i[0] } }
+    # Logo depois de Encaminhar CRM o primeiro acionamento se perde (visto em 25/12). Abrir o menu nao altera nada: repete a cada 5 s ate o menu aparecer.
+    $script:abriu = [datetime]::MinValue
+    $item = Aguarda "o item $nome" { if (!@(Todos $crm $CT::MenuItem).Count -and ((Get-Date) - $script:abriu).TotalSeconds -gt 5) { Aciona $tres; $script:abriu = Get-Date; Start-Sleep 1 }; $i = @(Todos $crm $CT::MenuItem | Where-Object { "$($_.Current.Name)".Trim() -cmatch "^$nome$" }); if ($i.Count -eq 1) { $i[0] } }
     Aciona $item
 }

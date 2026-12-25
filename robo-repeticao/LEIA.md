@@ -28,13 +28,19 @@ Preencher a coluna `capsulas` da `fila.csv` (vazia = igual à requisição). O r
 
 ## Q.S.P. igual ao original
 
-A coluna `qsp` da `fila.csv` vem da consulta 1 e repete o que está na requisição original (S ou N), sem regra por espécie. Conferido no banco (requisições de 20/10 a 17/12/2026): espécies 2, 3 e 4 têm Sim em cerca de 98%, a 5 em 25% e a 1 em 7%. O Sim fica em um único componente, quase sempre o último, e no teste real a tela perguntou uma vez por fórmula. O robô para, sem gravar, se a coluna estiver vazia ou com `?`, se a tela não perguntar quando o original é Sim, ou se perguntar duas vezes.
+A coluna `qsp` da `fila.csv` vem da consulta 1 e repete o que está na requisição original (S ou N), sem regra por espécie. Conferido no banco (requisições de 20/10 a 17/12/2026): espécies 2, 3 e 4 têm Sim em cerca de 98%, a 5 em 25% e a 1 em 7%. O Sim fica em um único componente, quase sempre o último, e no teste real a tela perguntou uma vez por fórmula. O robô para, sem gravar, se a coluna estiver vazia ou com `?`, se perguntar duas vezes ou se a caixa Q. S. P. da fórmula terminar diferente do original.
 
 ## Mais de uma requisição no mesmo pedido
 
 Uma linha da `fila.csv` para cada requisição e série, todas com o mesmo pedido. O robô confere todas antes de começar (uma recusada = não começa nenhuma), repete uma por vez e, no fim, mostra a lista de orçamentos para o `enviar.ps1`. Se parar no meio, avisa PEDIDO INCOMPLETO: não enviar; completar o que falta com `-Linha <n>`. `-Pedido <número>` escolhe outro pedido da fila.
 
-**Testado só nas telas de mentira (25/12/2026):** Q.S.P. Sim e várias requisições. Falta o ensaio no servidor, inclusive se as telas de creme e loção são as mesmas das cápsulas e se Nova Fórmula fica liberada entre uma e outra (depois de um ensaio cancelado ela pode ficar apagada).
+**Ensaio real em 25/12/2026, sem gravar, no pedido do próprio Ricardo:** 909040 (espécie 2, Q.S.P. Sim) e 224449 (Q.S.P. Não) em sequência, com um só comando, em 37 segundos. Nova Fórmula fica liberada entre uma e outra. Antes de "Dados corretos?", o robô lê a caixa Q. S. P. da fórmula e confere com o original. Falta gravar duas de verdade.
+
+Visto no mesmo dia:
+
+- Com anexo no pedido aparece "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?" (o texto não é legível): o robô responde Sim, só logo depois de Nova Fórmula.
+- "DOSAGEM ULTRAPASSADA!" (OK e Cancelar), na 959439: o robô para. Quem decide é uma pessoa, até o Ricardo definir a regra.
+- O primeiro acionamento do menu do CRM depois de Encaminhar CRM se perdeu duas vezes: `comum.ps1` agora repete a abertura do menu. A repetição ainda não foi exercida.
 
 ## Uso
 

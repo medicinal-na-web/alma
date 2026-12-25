@@ -1,7 +1,7 @@
 // Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
 class Falso {
-    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem; static int vez = 0;
+    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem; static CheckBox cxQsp; static int vez = 0;
     static void Consulta() { bok.Enabled = bca.Enabled = false; } // no sistema real a janela Orcamentos fica aberta, em consulta
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
@@ -21,13 +21,16 @@ class Falso {
         E(moby, "20/12/26", 5, 5, true); E(moby, cen == "datavelha" ? "23/12/26" : DateTime.Now.ToString("dd'/'MM'/'yy"), 90, 5, true);
         B(moby, "&Nova Fórmula", 5, 200, delegate { moby.BeginInvoke((Action)Nova); });
         B(moby, "Encaminhar CRM", 200, 200, delegate { L("ENCAMINHOU"); });
+        if (cen == "orcaberta") moby.Shown += delegate { var o = J("FórmulaCerta - Orçamentos 6.0.1148", 700, 300); B(o, "&OK", 5, 5, null).Enabled = B(o, "&Cancelar", 200, 5, null).Enabled = false; o.FormClosed += delegate { L("fechou a que sobrou"); }; o.Show(); };
         Application.Run(moby);
     }
     static void Nova() {
-        if (cen == "ia") D("Aviso", "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?", "&Sim", "&Não");
+        if (cen == "outrapergunta") D("Aviso", "Apagar tudo?", "&Sim", "&Não");
+        if (cen == "ia") D("Atenção", "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?", "&Sim", "&Não");
         orc = J("FórmulaCerta - Orçamentos 6.0.1148", 800, 450);
         E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true); contem = E(orc, "", 5, 80, true); E(orc, "1,00", 80, 80, true);
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
+        cxQsp = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 80 }; orc.Controls.Add(cxQsp);
         bok = B(orc, "&OK", 600, 5, delegate { orc.BeginInvoke((Action)Fluxo); });
         bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", cen == "outraatencao" ? "Excluir o pedido inteiro?" : "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
         orc.FormClosed += delegate { L("orc=Fechou"); };
@@ -55,8 +58,9 @@ class Falso {
             tx.Text = "AVISO UM"; av.ShowDialog(); L("av1"); tx.Text = "AVISO DOIS"; av.ShowDialog(); L("av2"); }
         else { D("Atenção!", "**DOSE SEMPRE EM MCG**", "&Fechar"); D("Atenção!", "VIT D", "&Fechar"); }
         if (cen == "desconhecida") D("Interações graves", "Risco", "&Continuar", "&Cancelar");
+        if (cen == "dosagem") D("Atenção!", "- Dosagem externa máxima: 2,00 %", "&OK", "&Cancelar");
         if (cen == "travada") { System.Threading.Thread.Sleep(12000); return; }
-        if (cen != "semqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");
+        if (cen != "semqsp") cxQsp.Checked = D("Componente", "", "&Sim", "&Não", "Cancelar") == "Sim" && cen != "naomarcou";
         if (cen == "doisqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");
         var vb = J("Volume-Base 1,00 UN", 420, 200); var q = E(vb, contem.Text, 5, 5, true);
         B(vb, "&Ok", 5, 80, delegate { if (cen != "naomudou") contem.Text = decimal.Parse(q.Text.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); vb.Close(); });

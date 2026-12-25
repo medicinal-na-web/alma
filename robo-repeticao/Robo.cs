@@ -73,7 +73,7 @@ public class Robo
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 
-    const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, EM_SETSEL = 0xB1, WM_CLOSE = 0x10;
+    const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, BM_GETCHECK = 0xF0, EM_SETSEL = 0xB1, WM_CLOSE = 0x10;
     const string T_MOBY = @"MobyPharma";
     const string T_ORC = @"^F.rmulaCerta - Or.amentos";
     const string T_FUNDO = @"^F.rmulaCerta - Receitas"; // fica aberta ao fundo e nao participa
@@ -248,6 +248,17 @@ public class Robo
         return decimal.TryParse((s ?? "").Trim().Replace(".", "").Replace(",", "."), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out n) ? n : -1;
     }
 
+    // A caixa "Q. S. P." da formula tem de terminar igual a da requisicao original.
+    void ConfereQsp(Pedido p)
+    {
+        var l = Controles(Ache(T_ORC).H).FindAll(delegate(Controle c) { return Limpa(c.Texto).Replace(" ", "") == "q.s.p."; });
+        IntPtr r = IntPtr.Zero;
+        if (l.Count != 1 || Enviar(l[0].H, BM_GETCHECK, IntPtr.Zero, IntPtr.Zero, 2, 3000, out r) == IntPtr.Zero) throw new ParadaException("Nao consegui ler a caixa Q.S.P. da formula.");
+        string tem = r.ToInt32() == 1 ? "S" : "N";
+        if (tem != p.Qsp) throw new ParadaException("O Q.S.P. da formula ficou " + tem + " e na requisicao original e " + p.Qsp + ".");
+        diz("Q.S.P. da formula igual ao original: " + tem);
+    }
+
     // Troca a quantidade na janela "Volume-Base" e devolve os campos da formula que mostravam a quantidade antiga.
     List<IntPtr> TrocaCapsulas(Janela j, string capsulas)
     {
@@ -419,7 +430,7 @@ public class Robo
                     foreach (var c in Controles(j.H))
                         if (!c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("dados corretos") < 0)
                             throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
-                    if (p.Qsp == "S" && !vezes.ContainsKey("Q.S.P.?")) throw new ParadaException("A formula original tem Q.S.P. e a tela nao perguntou.");
+                    ConfereQsp(p);
                     // Trocou a quantidade: a formula tem de mostrar a nova antes de qualquer Sim.
                     if (trocar && (quantidade == null || !quantidade.Exists(delegate(IntPtr h) { return Numero(Texto(h)) == Numero(p.Capsulas); })))
                         throw new ParadaException("Pedi " + p.Capsulas + " capsulas e a formula nao mostra essa quantidade.");
@@ -437,9 +448,7 @@ public class Robo
                             if (f == null) return false;
                             if (f.H == moby.H || (Casa(f.Titulo, T_ORC) && EmConsulta(f))) return true;
                             if (Casa(f.Titulo, T_ORC)) return false;
-                            var cs = Controles(f.H);
-                            bool outroTexto = cs.Exists(delegate(Controle c) { return !c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("confirma cancelamento") < 0; });
-                            if (Limpa(f.Titulo) == "atencao" && !outroTexto && cs.FindAll(delegate(Controle c) { return c.EhBotao; }).Count == 2 && Botoes(f.H, "Sim").Count == 1 && Botoes(f.H, "Nao").Count == 1)
+                            if (EhPergunta(f, "confirma cancelamento"))
                             {
                                 if (!descartou) { descartou = true; Clica(f, "Sim"); }
                                 return false;
@@ -471,6 +480,13 @@ public class Robo
                     if (regra.DepoisDeGravar != podeTerGravado) throw new ParadaException("Tela fora da ordem esperada: " + Descreve(j));
                     int n; vezes.TryGetValue(regra.Nome, out n); vezes[regra.Nome] = n + 1;
                     if (n + 1 > regra.Maximo) throw new ParadaException("A tela \"" + regra.Nome + "\" apareceu vezes demais.");
+                    // Mesmo titulo, mas com OK e Cancelar: "DOSAGEM ULTRAPASSADA!" (visto em 25/12). Quem decide e uma pessoa.
+                    if (regra.Nome == "Aviso do componente" && Botoes(j.H, "Fechar").Count == 0)
+                    {
+                        var t = new List<string>();
+                        foreach (var c in Controles(j.H)) if (!c.EhBotao && Regex.IsMatch(c.Texto, "dosagem", RegexOptions.IgnoreCase)) t.Add(Regex.Replace(c.Texto, @"\s+", " ").Trim());
+                        throw new ParadaException("O sistema pediu uma decisao, provavelmente de dosagem. Vai para uma pessoa. " + string.Join(" | ", t.ToArray()));
+                    }
                     if (regra.Nome == "Aviso do componente")
                         foreach (var c in Controles(j.H))
                             if (!c.EhBotao && c.Texto.Trim().Length > 3) avisos.Add(c.Texto.Trim());
@@ -513,6 +529,11 @@ public class Robo
     Janela AbreNovaFormula(Pedido p)
     {
         var moby = Frente();
+        if (moby != null && Casa(moby.Titulo, T_ORC) && EmConsulta(moby) && Ache(T_MOBY) != null) // sobrou da formula anterior
+        {
+            FechaOrcamentos(Ache(T_MOBY));
+            moby = Frente();
+        }
         if (moby == null || !Casa(moby.Titulo, T_MOBY)) throw new ParadaException("Deixe o MobyPharma aberto, na frente e sem outra janela do sistema. Agora esta " + Descreve(moby));
         if (conferido == moby.H) // segunda formula em diante: o pedido ja foi conferido, so espera o botao liberar
             Espera(delegate { var b = Botoes(moby.H, "Nova Formula"); return b.Count == 1 && b[0].Habilitado; }, "Nova Formula liberada para a proxima formula");
@@ -543,15 +564,28 @@ public class Robo
             throw new ParadaException("Ajuste a data final do filtro para hoje e abra o pedido de novo pelo CRM.");
     }
 
+    // Janela "Atencao" so com Sim e Nao. O texto e desenhado e o Windows nao le: so usar logo depois do clique que a provoca.
+    // Se der para ler algum texto, tem de ser o esperado.
+    static bool EhPergunta(Janela f, string esperado)
+    {
+        var cs = Controles(f.H);
+        bool outroTexto = cs.Exists(delegate(Controle c) { return !c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf(esperado) < 0; });
+        return Limpa(f.Titulo) == "atencao" && !outroTexto && cs.FindAll(delegate(Controle c) { return c.EhBotao; }).Count == 2 && Botoes(f.H, "Sim").Count == 1 && Botoes(f.H, "Nao").Count == 1;
+    }
+
     void EscolheRequisicao(Pedido p)
     {
+        bool incluiu = false;
         Espera(delegate
         {
             var f = Frente();
             if (f == null || Casa(f.Titulo, T_REQ) || Casa(f.Titulo, T_MOBY) || Casa(f.Titulo, T_ORC)) return f != null && Casa(f.Titulo, T_REQ);
-            // Aviso da leitura da receita por IA: so responde Sim se conseguir ler a pergunta.
-            foreach (var c in Controles(f.H))
-                if (Limpa(c.Texto).IndexOf("inclusao manual") >= 0) { diz("Aviso de inclusao manual: Sim"); Clica(f, "Sim"); return false; }
+            // "Inteligencia Artificial lendo a receita. Deseja efetuar a inclusao manual?" aparece quando o pedido tem anexo (visto em 25/12).
+            if (EhPergunta(f, "inclusao manual"))
+            {
+                if (!incluiu) { incluiu = true; diz("Aviso de inclusao manual: Sim"); Clica(f, "Sim"); }
+                return false;
+            }
             throw new ParadaException("Tela que eu nao conheco: " + Descreve(f));
         }, "a janela Requisicao (se ela nao abrir sozinha, clique em Novo Orc.)");
         var j = Frente();

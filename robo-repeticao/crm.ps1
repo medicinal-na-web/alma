@@ -19,7 +19,7 @@ try {
     $t = @(Textos $cartao)
     $eu = @(Todos $crm $CT::Button | Where-Object { $n = "$($_.Current.Name)".Trim(); $n -and (($t -join '|') -match ('Atendente: ' + [regex]::Escape($n) + '(\||$)')) })
     if ($eu.Count -ne 1) { throw 'O atendimento nao esta no nome do usuario deste CRM. Nao assumo sozinho.' }
-    if ($t -notcontains 'Em Atendimento') { throw 'O atendimento nao esta Em Atendimento.' }
+    if (!($t -match '^(Em Atendimento|Aguardando Confirma..o)$')) { throw 'O atendimento nao esta Em Atendimento nem Aguardando Confirmacao.' }
     # Clicar no cartao so consulta. O telefone retoma o atendimento, que ja esta no nome deste usuario (conferido acima).
     $fone = @(Todos $cartao $CT::Group | Where-Object { $_.Current.ClassName -match 'card-novo-atendimento__header__acoes' } | ForEach-Object { Todos $_ $CT::Group } | Where-Object { !$_.Current.ClassName -and !$_.Current.Name })
     if ($fone.Count -ne 1) { throw "Achei $($fone.Count) botoes de telefone no cartao." }

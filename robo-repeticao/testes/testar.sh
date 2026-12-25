@@ -16,8 +16,10 @@ printf "x;10717815;224449;0;GRAVADO;1;1;\n" >$T/ja.csv
 caso repetir normal gravar 0 53 1 'Nao repito' 'req=|GRAVOU' $T/ja.csv
 caso ensaiodepois normal ensaio 0 53 0 'orc=Fechou' 'GRAVOU|PAREI' $T/ja.csv
 caso ensaio normal ensaio 0 53 0 'orc=Fechou' 'GRAVOU|ENCAMINHOU|PAREI'
+caso orcaberta orcaberta ensaio 0 53 0 'fechou a que sobrou' 'PAREI|GRAVOU'
 caso outraatencao outraatencao ensaio 0 53 1 'nao conheco ao cancelar' 'Atenção=Sim|GRAVOU'
-caso ia ia gravar 0 53 0 'Aviso=Sim' 'PAREI'
+caso ia ia gravar 0 53 0 'Atenção=Sim' 'PAREI'
+caso outrapergunta outrapergunta gravar 0 53 1 'nao conheco: "Aviso' 'Aviso=Sim|GRAVOU'
 caso reaproveita reaproveita ensaio 0 53 0 'av2' 'GRAVOU|PAREI'
 caso controlado normal gravar 1 53 1 'controlado' 'req=|GRAVOU'
 caso cliente-do-pedido normal gravar 0 99 1 'nao e o cliente do pedido' 'req=|GRAVOU'
@@ -36,7 +38,9 @@ caso naomudou naomudou gravar 0 53 1 'a formula nao mostra essa quantidade' 'Con
 caso qspsim normal gravar 0 53 0 'Componente=Sim' 'PAREI|Componente=N' '' - 0:S
 caso qspnao normal gravar 0 53 0 'Componente=N' 'PAREI|Componente=Sim' '' - 0:N
 caso qspdesconhecido normal gravar 0 53 1 'Nao sei como o Q.S.P.' 'req=|GRAVOU' '' - '0:?'
-caso qspnaoperguntado semqsp gravar 0 53 1 'a tela nao perguntou' 'GRAVOU' '' - 0:S
+caso qspnaoperguntado semqsp gravar 0 53 1 'ficou N e na requisicao original e S' 'GRAVOU' '' - 0:S
+caso qspnaomarcou naomarcou gravar 0 53 1 'ficou N e na requisicao original e S' 'GRAVOU' '' - 0:S
+caso dosagem dosagem gravar 0 53 1 'provavelmente de dosagem.*2,00' 'Atenção!=OK|GRAVOU'
 caso qspduasvezes doisqsp gravar 0 53 1 'mais de uma vez' 'GRAVOU' '' - 0:S
 caso varias varias gravar 0 53 0 '2 formula.s., orcamentos 246199,246200' 'PAREI|INCOMPLETO' '' - 0:N,1:S
 caso variasensaio normal ensaio 0 53 0 'Formula 2 de 2' 'GRAVOU|PAREI' '' - 0:N,1:S
