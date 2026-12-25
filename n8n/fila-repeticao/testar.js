@@ -13,3 +13,7 @@ assert(!at({acao:'pegar'},[])[0].resposta.tem); assert(/nao terminou/.test(at({a
 r=at({acao:'resultado',pedido:'10718046',resultado:'FEITO',orcamentos:[{requisicao:'101',serie:'0',orcamento:'246'}]},[P(1,{status:'PEGO'}),P(2)]); assert(r.length==1&&r[0].status=='FEITO'&&r[0].orcamento=='246'&&r[0].telefone==='');
 assert(at({acao:'resultado',pedido:'1',resultado:'FEITO'},[P(1,{status:'PEGO'})])[0].resposta.ok===false); assert(at({},[P(1)])[0].atualizar===false); assert(at({acao:'resultado',pedido:'10718046',resultado:'x'},[P(1,{status:'PEGO'})])[0].atualizar===false);
 console.log('ok');
+const en=(b,ls=[])=>run('entrar.js',ls.length?ls:[{}],{'Quem chama':[b]}); const B={pedido:'10718046',modo:'ensaio',formulas:[{requisicao:'909040',serie:'0'},{requisicao:224449,serie:0}]};
+r=en(B); assert(r.length==2&&r.every(x=>x.ok&&x.status=='NOVO'&&x.modo=='ensaio')); assert(en(B,[L(1,{status:'FEITO'})]).length==2);
+for(const [b,ls] of [[{...B,modo:'enviar'}],[{...B,modo:'gravar'}],[{...B,pedido:'1 OR 1=1'}],[{...B,formulas:[]}],[{...B,formulas:'x'}],[{...B,formulas:[{requisicao:"1'",serie:'0'}]}],[{...B,formulas:[{requisicao:'1',serie:'0'},{requisicao:'01',serie:'0'}]}],[{...B,formulas:[{requisicao:'1',serie:'0',capsulas:'60'}]}],[B,[L(1)]],[B,[P(1)]],[B,[L(1,{status:'PEGO'})]],[{}]]){const x=en(b,ls);assert(x.length==1&&x[0].ok===false&&x[0].motivo,JSON.stringify(b))}
+console.log('entrada ok');

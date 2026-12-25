@@ -103,6 +103,7 @@ A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o tota
 
 - `.\fila.ps1` só ensaia; `-Gravar` pode gravar; `-Gravar -Enviar` pode enviar, com uma confirmação no começo que vale para a sessão. Vale sempre o menor entre a linha da fila e a sessão. `-Uma` atende um pedido e termina. `PARAR.txt` ou Ctrl+C param.
 - Se um pedido para, a fila inteira para. Linha `PEGO` sem resultado bloqueia as próximas até uma pessoa conferir e corrigir o status na tabela.
+- Entrada pela Mônica (MONAREPETE, no mesmo n8n): subfluxo `t1IxpTD663kHCK9f`, inativo até o ok do Ricardo. Recebe `{ pedido, modo, formulas: [{ requisicao, serie }] }`, só aceita `ensaio`, põe todas as linhas ou nenhuma e recusa pedido que já está na fila.
 - Clientes liberados: lista no nó `Decidir` e no `config.txt`. Em teste, só o cadastro do Ricardo.
 - Chave: credencial Header Auth do n8n chamada `ALMA - Robo da fila`, cabeçalho `X-Alma-Fila`. No servidor, `.\fila.ps1 -GuardarChave` guarda cifrada para o usuário do Windows. O `fila_url` do `config.txt` é o endereço de produção do webhook.
 - O telefone fica na tabela só enquanto o pedido está na fila; sai quando ele termina.
