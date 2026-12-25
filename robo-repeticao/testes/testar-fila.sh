@@ -4,7 +4,8 @@ P=${1:-pwsh}; cd "$(dirname "$0")/.."; falhas=0; porta=8791
 caso() { # nome "opcoes" resposta modoDaFila codigoDoCiclo codigo deveTer naoDeveTer [resposta da fila no lugar do pedido] [falhar resultado]
   local d=$(mktemp -d); cp fila.ps1 $d/; porta=$((porta+1)); echo "fila_url = http://127.0.0.1:$porta/f" >$d/config.txt
   printf 'quando;pedido;requisicao;serie;situacao;orcamento;preco;detalhe\nq;10000001;7;0;GRAVADO;501;R$1,00;\n' >$d/registro.csv
-  echo "Write-Host \"CICLO \$args\"; exit $5" >$d/ciclo.ps1
+  echo "Write-Host \"CICLO \$args\"; if ('$ENTREGA') { Add-Content \$PSScriptRoot/enviados.csv ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ';10000001;501;$ENTREGA') }; exit $5" >$d/ciclo.ps1
+  echo '2026-12-25 12:40:45;10000001;500;ENTREGUE' >$d/enviados.csv
   local ped='{"tem":true,"pedido":"10000001","modo":"'$4'","telefone":"44999999999","formulas":[{"requisicao":"7","serie":"0","cliente":"53","capsulas":"","qsp":"S"}]}'
   python3 - $porta "${9:-$ped}" "${10}" $d <<'Y' &
 import sys,json,http.server
@@ -29,6 +30,9 @@ caso filacsv '-Uma' '' ensaio 0 0 '^10000001;7;0;53;53;0;0;;S' 'PAREI'
 caso gravasemenviar '-Gravar -Uma' 'GRAVAR' enviar 0 0 'PelaFila -Gravar$' 'Gravar -Enviar$'
 caso enviatudo '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 'PelaFila -Gravar -Enviar$' 'PAREI'
 caso orcamento '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 '"orcamento": "501"' 'PAREI'
+ENTREGA=NAO_ENTREGUE caso naoentregue '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 1 1 'Parou no modo enviar. Mensagem: NAO_ENTREGUE.*"resultado": "PAROU"' 'terminado e anotado'
+ENTREGA=ENTREGUE caso entregue '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 'Mensagem: ENTREGUE' 'PAREI'
+caso entregaantiga '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 'Terminou no modo enviar' 'Mensagem:'
 caso filapedeensaio '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' ensaio 0 0 'PelaFila$' '-Gravar'
 caso semconfirmar '-Gravar -Enviar -Uma' 'GRAVAR' enviar 0 1 'Cancelado' 'REDE|CICLO'
 caso cicloparou '' '' ensaio 1 1 '"resultado": "PAROU"' 'terminado e anotado|Fila vazia'

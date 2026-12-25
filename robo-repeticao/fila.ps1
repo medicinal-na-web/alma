@@ -60,6 +60,7 @@ try {
         $linhas = @('pedido;requisicao;serie;cliente;cliente_pedido;itens_controlados;itens_sem_cadastro;capsulas;qsp') + @($p.formulas | ForEach-Object { "$($p.pedido);$($_.requisicao);$($_.serie);$($_.cliente);$($_.cliente);0;0;$($_.capsulas);$($_.qsp)" })
         Set-Content (Join-Path $PSScriptRoot 'fila.csv') $linhas -Encoding ASCII
         $resto = @("$($p.pedido)", '-Telefone', "$($p.telefone)", '-PelaFila'); if ($modo -ne 'ensaio') { $resto += '-Gravar' }; if ($modo -eq 'enviar') { $resto += '-Enviar' }
+        $comecou = (Get-Date).AddSeconds(-1)
         & $eu -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'ciclo.ps1') @resto
         $ok = $LASTEXITCODE -eq 0
 
@@ -67,7 +68,9 @@ try {
             $gravadas = @(Import-Csv $registro -Delimiter ';' -Encoding UTF8 | Where-Object { $_.pedido -eq "$($p.pedido)" -and $_.situacao -eq 'GRAVADO' })
             $orc = @(foreach ($f in @($p.formulas)) { $g = @($gravadas | Where-Object { $_.requisicao -eq "$($f.requisicao)" -and $_.serie -eq "$($f.serie)" }) | Select-Object -Last 1; if ($g) { @{ requisicao = "$($f.requisicao)"; serie = "$($f.serie)"; orcamento = $g.orcamento } } })
         }
-        $fim = @{ acao = 'resultado'; pedido = "$($p.pedido)"; resultado = $(if ($ok) { 'FEITO' } else { 'PAROU' }); orcamentos = $orc; detalhe = $(if ($ok) { "Terminou no modo $modo." } else { "Parou no modo $modo. Conferir a tela do servidor antes de repetir." }) }
+        $entrega = ''; $enviados = Join-Path $PSScriptRoot 'enviados.csv'
+        if ($modo -eq 'enviar' -and (Test-Path $enviados)) { $u = @(Get-Content $enviados | Where-Object { $_ -like "*;$($p.pedido);*" })[-1]; if ($u -and [datetime]$u.Substring(0, 19) -ge $comecou -and $u -match ';(ENTREGUE|NAO_ENTREGUE|SEM_CONFIRMACAO)$') { $entrega = " Mensagem: $($Matches[1])." } }
+        $fim = @{ acao = 'resultado'; pedido = "$($p.pedido)"; resultado = $(if ($ok) { 'FEITO' } else { 'PAROU' }); orcamentos = $orc; detalhe = $(if ($ok) { "Terminou no modo $modo.$entrega" } elseif ($entrega) { "Parou no modo $modo.$entrega" } else { "Parou no modo $modo. Conferir a tela do servidor antes de repetir." }) }
         $avisou = $false; foreach ($n in 1..5) { try { $r = Chama $fim; $avisou = $r.ok -eq $true; break } catch { Diz "Nao consegui anotar o resultado ($n de 5)."; Start-Sleep -Seconds ([Math]::Min($Intervalo, 10)) } }
         if (!$ok) { throw "O pedido $($p.pedido) parou. A fila para aqui, para uma pessoa conferir a tela." }
         if (!$avisou) { throw "O pedido $($p.pedido) terminou, mas a fila nao anotou. Corrija na tabela antes de continuar." }

@@ -1,6 +1,7 @@
 # Volta do MobyPharma para o CRM e envia o orcamento do pedido ao cliente, pela tela Enviar orcamento. Sem mouse e sem IA.
 # .\enviar.ps1 <pedido> -Orcamentos 246253,246254 -Total 360,00 -Telefone 44999999999           confere tudo e PARA antes de enviar
 # .\enviar.ps1 (o mesmo) -Enviar      envia de verdade, uma unica vez por pedido e lista de orcamentos
+# Depois de enviar, espera o WhatsApp dizer se entregou. Saida 3 = o WhatsApp recusou (ex.: mais de 24 h sem mensagem do cliente).
 # So envia se a previa tiver exatamente esses orcamentos, esse total e esse telefone. Desmarca o link de pagamento.
 param([Parameter(Mandatory = $true)][ValidatePattern('^\d{6,10}$')][string]$Pedido, [Parameter(Mandatory = $true)][string]$Orcamentos,
     [Parameter(Mandatory = $true)][ValidatePattern('^[\d.]+,\d\d$')][string]$Total, [Parameter(Mandatory = $true)][ValidatePattern('^\d{10,11}$')][string]$Telefone,
@@ -15,7 +16,8 @@ function Previa { (Textos $crm) -join "`n" }
 function Digitos($t) { "$t" -replace '\D', '' }
 
 try {
-    if ($Enviar -and (Test-Path $log) -and @(Get-Content $log | Where-Object { $_ -like "*;$chave;*" }).Count) { throw 'Este orcamento ja foi enviado, ou a tentativa ficou pela metade. Nao repito.' }
+    $ja = if (Test-Path $log) { @(Get-Content $log | Where-Object { $_ -like "*;$chave;*" }) } else { @() }
+    if ($Enviar -and $ja.Count -and $ja[-1] -notlike '*;NAO_ENTREGUE') { throw 'Este orcamento ja foi enviado, ou a tentativa ficou pela metade. Nao repito.' }
     VoltaAoCRM
     $crm = Dono; $titulo = '^Deseja enviar informa..es ao cliente'
     if (!(Um $CT::Text $titulo)) {
@@ -47,9 +49,14 @@ try {
     if (!$Enviar) { Diz "Tudo conferido em $([int]$relogio.Elapsed.TotalSeconds) s. Parei antes de enviar, com a tela aberta."; exit 0 }
 
     Add-Content $log ('{0:yyyy-MM-dd HH:mm:ss};{1};ENVIANDO' -f (Get-Date), $chave) -Encoding ASCII
-    $clicou = $true; Aciona $bt[3]; Diz 'Acionei o envio' # o da direita e o de enviar
+    $clicou = $true; $hora = Get-Date; Aciona $bt[3]; Diz 'Acionei o envio' # o da direita e o de enviar
     [void](Aguarda 'a tela de envio fechar' { !(Um $CT::Text $titulo) })
     Add-Content $log ('{0:yyyy-MM-dd HH:mm:ss};{1};TELA_FECHOU' -f (Get-Date), $chave) -Encoding ASCII
-    Diz "A tela de envio fechou, em $([int]$relogio.Elapsed.TotalSeconds) s. Confira a mensagem na conversa."; exit 0
+    $e = ''; $fim = (Get-Date).AddSeconds(60)
+    while (!$e -and (Get-Date) -lt $fim) { Start-Sleep 2; try { $e = Entrega @(Todos $crm | ForEach-Object { $_.Current }) $hora } catch { $e = '' } }
+    if (!$e) { $e = 'SEM_CONFIRMACAO' }
+    Add-Content $log ('{0:yyyy-MM-dd HH:mm:ss};{1};{2}' -f (Get-Date), $chave, $e) -Encoding ASCII
+    Diz "Resposta do WhatsApp em $([int]$relogio.Elapsed.TotalSeconds) s: $e"
+    if ($e -eq 'NAO_ENTREGUE') { exit 3 }; exit 0
 }
 catch { Diz "PAREI: $($_.Exception.Message)"; if ($clicou) { Diz 'ATENCAO: o envio pode ja ter saido. Confira a conversa antes de repetir.' }; exit 1 }

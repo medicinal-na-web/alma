@@ -40,6 +40,13 @@ function VoltaAoCRM { # se houver pedido aberto no MobyPharma, devolve ao CRM. N
     [void][W.U]::PostMessageW([IntPtr]$b[0].Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Diz 'Acionei Encaminhar CRM'
     [void](Aguarda 'o MobyPharma devolver o pedido' { (NovaFormula) -eq $false })
 }
+function Entrega($lista, [datetime]$desde) { # como ficou a ultima mensagem da conversa, se ela for de $desde em diante. Vazio = ainda sem resposta do WhatsApp
+    $l = @($lista); $d = @(0..($l.Count - 1) | Where-Object { "$($l[$_].Name)".Trim() -match '^\d\d/\d\d/\d{4} \d\d:\d\d$' }); if (!$d.Count) { return }
+    $u = $d[-1]; $de = if ($d.Count -gt 1) { $d[-2] + 1 } else { 0 }
+    if ([datetime]::ParseExact("$($l[$u].Name)".Trim(), 'dd/MM/yyyy HH:mm', $null) -lt $desde.AddMinutes(-1)) { return }
+    if (@($l[$de..$u] | Where-Object { "$($_.ClassName)" -match 'error-message-icon' }).Count) { return 'NAO_ENTREGUE' } # o i vermelho vem antes da hora
+    if (@($l[$u..($l.Count - 1)] | Where-Object { "$($_.Name)".Trim() -eq 'done_all' }).Count) { return 'ENTREGUE' } # os dois risquinhos vem depois
+}
 function Aberto($Pedido) { # os tres pontinhos, se o atendimento deste pedido estiver aberto para trabalhar
     $m = @(Menu3); $k = @(Cartoes) # a setinha de 40 px so existe fora do modo consulta
     $seta = @(Todos $crm $CT::Button | Where-Object { !"$($_.Current.Name)".Trim() -and $_.Current.ClassName -match 'mat-mdc-icon-button' -and [Math]::Abs($_.Current.BoundingRectangle.Width - 40) -lt 3 })

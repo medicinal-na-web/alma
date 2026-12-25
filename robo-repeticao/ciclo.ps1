@@ -63,9 +63,11 @@ try {
         Etapa 'Voltar ao CRM e conferir, sem enviar' 'enviar.ps1' $para
         Write-Host "Gravado e conferido em $([int]$relogio.Elapsed.TotalSeconds) s: orcamentos $lista. Nada foi enviado."; exit 0
     }
-    Etapa 'Voltar ao CRM, conferir e enviar' 'enviar.ps1' ($para + '-Enviar')
+    $recusou = $false
+    try { Etapa 'Voltar ao CRM, conferir e enviar' 'enviar.ps1' ($para + '-Enviar') } catch { if ($LASTEXITCODE -ne 3) { throw }; $recusou = $true }
     Etapa 'Liberar o CRM' 'liberar.ps1' @($Pedido)
-    Write-Host "Ciclo completo em $([int]$relogio.Elapsed.TotalSeconds) s: orcamentos $lista. Confira a entrega na conversa e rode a consulta 2."; exit 0
+    if ($recusou) { throw "Gravei os orcamentos $lista, mas o WhatsApp nao entregou a mensagem. Uma pessoa precisa falar com o cliente." }
+    Write-Host "Ciclo completo em $([int]$relogio.Elapsed.TotalSeconds) s: orcamentos $lista. Rode a consulta 2."; exit 0
 }
 catch {
     Write-Host "PAREI O CICLO: $($_.Exception.Message)" -ForegroundColor Red

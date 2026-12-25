@@ -10,7 +10,7 @@ caso() { # nome "opcoes" resposta etapaQueFalha codigo deveTer naoDeveTer [linha
     [ $e = robo ] && cat >>$d/$e.ps1 <<X
 if (\$args[0] -eq 'gravar') { \$o = 500; foreach (\$l in 'q;10000001;100001;0;GRAVADO;501;${9:-R\$1.180,50};', 'q;10000001;100002;1;GRAVADO;502;R\$12,00;x') { if (\$l -notmatch '${10:-nenhuma}') { Add-Content \$PSScriptRoot/registro.csv \$l } } }
 X
-    [ "$4" = $e ] && echo 'exit 1' >>$d/$e.ps1 || echo 'exit 0' >>$d/$e.ps1
+    if [ "$4" = $e ]; then echo 'exit 1'; elif [ "$4" = recusa ] && [ $e = enviar ]; then echo 'exit 3'; else echo 'exit 0'; fi >>$d/$e.ps1
   done
   echo "$3" | $P -NoProfile -File $d/ciclo.ps1 $2 >$d/saida.txt 2>&1; local rc=$?; touch $d/ordem.txt
   echo "ordem:$(tr '\n' ' ' <$d/ordem.txt)" >>$d/saida.txt
@@ -18,6 +18,9 @@ X
 T='-Telefone 44999999999'
 caso ensaio '10000001' '' - 0 'ordem:crm robo liberar $' 'gravar -Pedido|PAREI'
 caso tudo "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 0 'ordem:crm robo enviar liberar $' 'PAREI'
+caso naoentregue "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' recusa 1 'ordem:crm robo enviar liberar $' 'Ciclo completo'
+caso avisarecusa "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' recusa 1 'nao entregou a mensagem' 'Ciclo completo'
+caso envioparou "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' enviar 1 'ordem:crm robo enviar $' 'nao entregou a mensagem|Ciclo completo'
 caso parametros "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 0 'enviar 10000001 -Orcamentos 501,502 -Total 1.192,50 -Telefone 44999999999 -Enviar' 'PAREI'
 caso soma-anteriores "10000001 $T -Gravar" 'GRAVAR' - 0 'Orcamentos 499,501,502 -Total 1.372,50' 'PAREI|-Enviar' 'q;10000001;99;0;GRAVADO;499;R$180,00;'
 caso soutropedido "10000001 $T -Gravar" 'GRAVAR' - 0 'Orcamentos 501,502 ' 'PAREI' 'q;10000002;99;0;GRAVADO;499;R$180,00;'
