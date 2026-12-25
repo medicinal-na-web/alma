@@ -11,7 +11,12 @@ $eu = (Get-Process -Id $PID).Path
 function Diz($t) { Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-Date), $t) }
 
 if ($GuardarChave) {
-    Read-Host 'Cole a chave da fila (nao aparece na tela)' -AsSecureString | ConvertFrom-SecureString | Set-Content $arqChave -Encoding ASCII
+    do {
+        $k = Read-Host 'Cole a chave da fila (nao aparece na tela)' -AsSecureString
+        if ($k.Length -eq 1) { $c = "$(Get-Clipboard)".Trim(); if ($c) { $k = ConvertTo-SecureString $c -AsPlainText -Force }; $c = '' } # aqui o Ctrl+V chega como uma tecla so
+        if ($k.Length -lt 8) { Write-Host "Vieram so $($k.Length) caracteres. Copie a chave de novo e cole com o botao direito do mouse." }
+    } until ($k.Length -ge 8)
+    $k | ConvertFrom-SecureString | Set-Content $arqChave -Encoding ASCII
     Write-Host 'Chave guardada. So este usuario, neste servidor, consegue usar.'; exit 0
 }
 
