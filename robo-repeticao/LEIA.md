@@ -83,8 +83,16 @@ Testes: `testes/testar.sh` (Linux, com wine e mono). Dados reais de cliente não
 
 Testado em 24/12/2026 no pedido do próprio Ricardo: orçamento 246254 gravado, mensagem com 246253 e 246254 (R$ 360,00) entregue às 21h28 no número dele, CRM livre às 21h29. `comum.ps1` tem as funções comuns.
 
-**Ainda não provado:** os quatro passos seguidos por um só comando. No teste, Encaminhar CRM e a abertura da tela de envio foram acionados pelos mesmos comandos, mas à parte, e o `crm.ps1` foi reorganizado depois do último teste dele.
+### Um comando só (`ciclo.ps1`)
+
+- `powershell -nop -ep Bypass -file .\ciclo.ps1 <pedido>`: ensaio. Abre pelo CRM e vai até "Dados corretos?". Não grava nem envia.
+- `... <pedido> -Telefone <número> -Gravar`: grava, volta ao CRM, confere a tela de envio e para antes de enviar.
+- `... <pedido> -Telefone <número> -Gravar -Enviar`: faz tudo e libera o CRM. Pede uma única confirmação, no começo: digitar GRAVAR E ENVIAR.
+
+A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o total esperados são a soma do que o `registro.csv` mostra gravado no pedido; se o pedido tiver item que o robô não gravou, o `enviar.ps1` vê a diferença e para. O robô não pergunta mais o número do pedido, porque o `crm.ps1` acabou de abri-lo por esse número. A consulta 2 continua à parte, porque os dados levam de 5 a 10 minutos para chegar à réplica.
+
+**Testado só com etapas de mentira** (`testes/testar-ciclo.sh`, 17 casos). Ainda não rodou no servidor 208 nem no PowerShell 5.1 de lá.
 
 **Chrome atrás de outra janela (25/12):** ele para de se atualizar e o robô não vê o total novo. O `comum.ps1` agora minimiza e maximiza o Chrome para trazê-lo à frente. Funcionou no `enviar.ps1` e no `liberar.ps1`; o `crm.ps1` ainda não rodou com essa mudança.
 
-**Falta:** o comando único, a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.
+**Falta:** ensaiar o comando único no servidor, a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.

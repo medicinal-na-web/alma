@@ -1,0 +1,68 @@
+# Ciclo completo de um pedido da fila.csv em um comando so: abre pelo CRM, repete, volta ao CRM, envia e libera a tela.
+# .\ciclo.ps1 <pedido>                                      ensaio: abre o pedido e vai ate "Dados corretos?". Nao grava nem envia
+# .\ciclo.ps1 <pedido> -Telefone <numero> -Gravar           grava, volta ao CRM, confere a tela de envio e PARA antes de enviar
+# .\ciclo.ps1 <pedido> -Telefone <numero> -Gravar -Enviar   faz tudo: grava, confere, envia ao cliente e libera o CRM
+# Cada etapa so comeca se a anterior terminou bem. Se uma parar, para tudo, e uma pessoa confere antes de rodar de novo.
+param([Parameter(Mandatory = $true)][ValidatePattern('^\d{6,10}$')][string]$Pedido, [ValidatePattern('^(\d{10,11})?$')][string]$Telefone = '',
+    [switch]$Gravar, [switch]$Enviar)
+$ErrorActionPreference = 'Stop'
+$relogio = [Diagnostics.Stopwatch]::StartNew(); $registro = Join-Path $PSScriptRoot 'registro.csv'
+$eu = (Get-Process -Id $PID).Path; $gravou = $false
+
+function Etapa($nome, $arquivo, [string[]]$resto) {
+    Write-Host "=== $nome"
+    & $eu -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot $arquivo) @resto
+    if ($LASTEXITCODE -ne 0) { throw "A etapa '$nome' nao terminou." }
+}
+# O registro e lido como o robo grava: quando;pedido;requisicao;serie;situacao;orcamento;preco;detalhe
+function Registrado($situacoes) { if (Test-Path $registro) { @(Import-Csv $registro -Delimiter ';' -Encoding UTF8 | Where-Object { $_.pedido -eq $Pedido -and $situacoes -contains $_.situacao }) } else { @() } }
+function Chave($x) { "$($x.requisicao)-$($x.serie)" }
+
+try {
+    if ($Enviar -and !$Gravar) { throw '-Enviar so vale junto com -Gravar. Para enviar o que ja esta gravado, use o enviar.ps1.' }
+    if ($Gravar -and !$Telefone) { throw 'Falta o -Telefone do cliente.' }
+    $fila = @(Import-Csv (Join-Path $PSScriptRoot 'fila.csv') -Delimiter ';' | Where-Object { $_.pedido -eq $Pedido })
+    if (!$fila.Count) { throw "A fila.csv nao tem o pedido $Pedido." }
+    if ($Gravar) {
+        $ja = @(Registrado 'GRAVADO', 'GRAVANDO' | ForEach-Object { Chave $_ })
+        $repetida = @($fila | Where-Object { $ja -contains (Chave $_) })
+        if ($repetida.Count) { throw "Ja gravada (ou parou no meio) neste pedido: $((@($repetida | ForEach-Object { Chave $_ })) -join ', '). Nao repito." }
+        $aviso = if ($Enviar) { "Isto GRAVA $($fila.Count) orcamento(s) no pedido $Pedido e ENVIA ao telefone $Telefone. Digite GRAVAR E ENVIAR para seguir"; $senha = 'GRAVAR E ENVIAR' }
+        else { "Isto GRAVA $($fila.Count) orcamento(s) no pedido $Pedido, sem enviar. Digite GRAVAR para seguir"; $senha = 'GRAVAR' }
+        if ((Read-Host $aviso) -cne $senha) { Write-Host 'Cancelado.'; exit 1 }
+    }
+
+    Etapa 'Abrir o pedido pelo CRM' 'crm.ps1' @($Pedido, '-Abrir')
+    if (!$Gravar) {
+        Etapa 'Ensaiar, sem gravar' 'robo.ps1' @('ensaio', '-Pedido', $Pedido, '-PeloCiclo')
+        Write-Host "Ensaio completo em $([int]$relogio.Elapsed.TotalSeconds) s. Nada foi gravado nem enviado. O pedido continua aberto no MobyPharma."; exit 0
+    }
+    $gravou = $true
+    Etapa 'Repetir e gravar' 'robo.ps1' @('gravar', '-Pedido', $Pedido, '-PeloCiclo')
+
+    # A mensagem leva o pedido inteiro. Conta com tudo o que o robo ja gravou nele; se houver algo de fora, o enviar.ps1 ve a diferenca e para.
+    $feitos = @(Registrado 'GRAVADO'); $chaves = @($feitos | ForEach-Object { Chave $_ })
+    $falta = @($fila | Where-Object { $chaves -notcontains (Chave $_) })
+    if ($falta.Count) { throw "Sem registro de gravacao: $((@($falta | ForEach-Object { Chave $_ })) -join ', ')." }
+    $pt = [Globalization.CultureInfo]::GetCultureInfo('pt-BR'); $soma = [decimal]0
+    foreach ($f in $feitos) {
+        if ($f.orcamento -notmatch '^\d+$' -or $f.preco -notmatch '^R\$ ?[\d.]+,\d\d$') { throw "Orcamento ou preco ilegivel no registro da $(Chave $f)." }
+        $soma += [decimal]::Parse(($f.preco -replace '[^\d,]', ''), $pt)
+    }
+    $lista = @($feitos | ForEach-Object { $_.orcamento } | Sort-Object -Unique) -join ','
+    if (@($lista -split ',').Count -ne $feitos.Count) { throw 'O registro tem o mesmo orcamento duas vezes.' }
+    $para = @($Pedido, '-Orcamentos', $lista, '-Total', $soma.ToString('N2', $pt), '-Telefone', $Telefone)
+
+    if (!$Enviar) {
+        Etapa 'Voltar ao CRM e conferir, sem enviar' 'enviar.ps1' $para
+        Write-Host "Gravado e conferido em $([int]$relogio.Elapsed.TotalSeconds) s: orcamentos $lista. Nada foi enviado."; exit 0
+    }
+    Etapa 'Voltar ao CRM, conferir e enviar' 'enviar.ps1' ($para + '-Enviar')
+    Etapa 'Liberar o CRM' 'liberar.ps1' @($Pedido)
+    Write-Host "Ciclo completo em $([int]$relogio.Elapsed.TotalSeconds) s: orcamentos $lista. Confira a entrega na conversa e rode a consulta 2."; exit 0
+}
+catch {
+    Write-Host "PAREI O CICLO: $($_.Exception.Message)" -ForegroundColor Red
+    if ($gravou) { Write-Host 'Pode ter gravado ou enviado alguma coisa. Confira o pedido, o registro.csv e a conversa antes de rodar de novo.' -ForegroundColor Red }
+    exit 1
+}

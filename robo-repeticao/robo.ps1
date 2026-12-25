@@ -3,8 +3,9 @@
 #       .\robo.ps1 inspecionar -> so le as janelas abertas e salva em inspecao.txt
 #       .\robo.ps1 gravar      -> grava o orcamento (pede confirmacao)
 # Repete todas as linhas da fila.csv do mesmo pedido: o da primeira linha, ou -Pedido <numero>. -Linha <n> faz so aquela linha.
+# -PeloCiclo: so o ciclo.ps1 usa. Ele ja pediu a confirmacao e o crm.ps1 acabou de abrir o pedido pelo numero, entao nao pergunta de novo.
 # Para parar no meio: Ctrl+C, ou crie um arquivo PARAR.txt nesta pasta.
-param([ValidateSet('ensaio','inspecionar','gravar')][string]$Modo = 'ensaio', [int]$Linha = 0, [string]$Pedido = '', [string]$Pasta = $PSScriptRoot)
+param([ValidateSet('ensaio','inspecionar','gravar')][string]$Modo = 'ensaio', [int]$Linha = 0, [string]$Pedido = '', [string]$Pasta = $PSScriptRoot, [switch]$PeloCiclo)
 $ErrorActionPreference = 'Stop'
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     Write-Host 'Este servidor restringe scripts (modo de linguagem limitado). O TI precisa liberar este robo; nao tente contornar.' -ForegroundColor Red; exit 2
@@ -45,11 +46,11 @@ foreach ($f in $linhas) {
     $formulas.Add($p)
     Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), Q.S.P.: $($p.Qsp), modo: $Modo"
 }
-if ($Modo -eq 'gravar') {
+if ($Modo -eq 'gravar' -and !$PeloCiclo) {
     $r = Read-Host "Isto GRAVA $($formulas.Count) orcamento(s) no Formula Certa. Digite GRAVAR para seguir"
     if ($r -cne 'GRAVAR') { Write-Host 'Cancelado.'; exit 1 }
 }
 $dizer = [Action[string]] { param($s) Write-Host ((Get-Date).ToString('HH:mm:ss') + '  ' + $s) }
-$perguntar = [Func[string,bool]] { param($s) return ((Read-Host ($s + ' (S/N)')) -match '^[sS]') }
+$perguntar = [Func[string,bool]] { param($s) if ($PeloCiclo -and $s -match 'O pedido aberto no MobyPharma e o \d+\?$') { return $true }; return ((Read-Host ($s + ' (S/N)')) -match '^[sS]') }
 $robo = New-Object Robo($cfg, $dizer, $perguntar)
 if ($robo.ExecutaTodas($formulas, ($Modo -eq 'gravar'))) { exit 0 } else { exit 1 }
