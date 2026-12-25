@@ -91,8 +91,8 @@ Testado em 24/12/2026 no pedido do próprio Ricardo: orçamento 246254 gravado, 
 
 A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o total esperados são a soma do que o `registro.csv` mostra gravado no pedido; se o pedido tiver item que o robô não gravou, o `enviar.ps1` vê a diferença e para. O robô não pergunta mais o número do pedido, porque o `crm.ps1` acabou de abri-lo por esse número. A consulta 2 continua à parte, porque os dados levam de 5 a 10 minutos para chegar à réplica.
 
-**Ensaio real em 25/12/2026, 12:36, no servidor 208 e no pedido do Ricardo:** abriu pelo CRM e repetiu 909040 e 224449 até "Dados corretos?" em 40 segundos, sem gravar e sem perguntas. Com `-Gravar` e `-Enviar` só foi testado com etapas de mentira (`testes/testar-ciclo.sh`, 17 casos). O ensaio deixa o pedido aberto no MobyPharma: acionar Encaminhar CRM e rodar o `liberar.ps1`.
+**Ensaio real em 25/12/2026, 12:36, no servidor 208 e no pedido do Ricardo:** abriu pelo CRM e repetiu 909040 e 224449 até "Dados corretos?" em 40 segundos, sem gravar e sem perguntas. **Ciclo completo de verdade às 12:39, com autorização do Ricardo para esse caso:** 959439 (com o aviso de dosagem) gravada no orçamento 246257, R$ 81,00; mensagem com os cinco orçamentos do pedido (R$ 633,00) entregue no número dele às 12:41; CRM livre; 65 segundos ao todo. As paradas foram testadas com etapas de mentira (`testes/testar-ciclo.sh`, 17 casos). O ensaio deixa o pedido aberto no MobyPharma: acionar Encaminhar CRM e rodar o `liberar.ps1`.
 
 **Chrome atrás de outra janela (25/12):** ele para de se atualizar e o robô não vê o total novo. O `comum.ps1` agora minimiza e maximiza o Chrome para trazê-lo à frente. Funcionou no `enviar.ps1` e no `liberar.ps1` e no `crm.ps1`.
 
-**Falta:** rodar o comando único gravando e enviando, a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.
+**Falta:** a fila, atendimento Novo ou de outro vendedor, queda de login, usuário próprio.
