@@ -107,6 +107,8 @@ A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o tota
 - Chave: credencial Header Auth do n8n chamada `ALMA - Robo da fila`, cabeçalho `X-Alma-Fila`. No servidor, `.\fila.ps1 -GuardarChave` guarda cifrada para o usuário do Windows. O `fila_url` do `config.txt` é o endereço de produção do webhook.
 - O telefone fica na tabela só enquanto o pedido está na fila; sai quando ele termina.
 
-**Situação em 25/12/2026:** os dois fluxos estão inativos e foram testados à mão no n8n; o `fila.ps1` só com fila de mentira (`testes/testar-fila.sh`, 14 casos). Falta criar a chave, copiar para o servidor, publicar e ensaiar.
+**Situação em 25/12/2026:** primeiro ensaio real pela fila às 18h19, no pedido de teste, sem gravar nem enviar: o `fila.ps1 -Uma` pegou duas fórmulas (Q.S.P. Sim e Não), abriu o pedido, ensaiou as duas, liberou o CRM e anotou `FEITO` em cerca de 50 s. `MQH0VTpnDY1kOyKc` está publicado (sem a chave responde 403) e não guarda execuções, porque elas teriam a chave e o telefone. `UX2uJETeNQnBBQPW` segue inativo e é rodado à mão. Pela fila, gravar e enviar ainda não foram usados de verdade. O `fila.ps1` não fica ligado no servidor: só roda quando alguém o inicia.
+
+Para guardar a chave, colar com o botão direito ou Ctrl+V; chave com menos de 8 caracteres é recusada (em 25/12 o Ctrl+V tinha guardado um caractere só).
 
 **Falta:** atendimento Novo ou de outro vendedor, queda de login, usuário próprio.

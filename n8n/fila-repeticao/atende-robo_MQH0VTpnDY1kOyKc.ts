@@ -1,3 +1,5 @@
+// Publicado em 25/12/2026. Credencial do no "Robo chama": Header Auth "ALMA - Robo da fila".
+// Configuracoes do fluxo: saveDataSuccessExecution, saveDataErrorExecution = none e saveManualExecutions = false (as execucoes teriam a chave e o telefone).
 import { workflow, node, trigger, ifElse, expr, newCredential } from '@n8n/workflow-sdk';
 
 const chama = trigger({ type: 'n8n-nodes-base.webhook', version: 2.1, config: { name: 'Robo chama', parameters: { httpMethod: 'POST', path: 'alma-fila-repeticao', authentication: 'headerAuth', responseMode: 'responseNode', options: {} } } });
