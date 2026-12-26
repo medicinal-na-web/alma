@@ -398,7 +398,7 @@ public class Robo
 
             bool passouFuncionario = false; List<IntPtr> quantidade = null; bool trocar = !string.IsNullOrEmpty(p.Capsulas); var vezes = new Dictionary<string, int>();
             Clica(Ache(T_ORC), "OK");
-            string anterior = "";
+            string anterior = "", ultima = ""; bool capacidade = false;
             var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
             while (true)
             {
@@ -472,6 +472,14 @@ public class Robo
                     Clica(j, "Nao");
                     break;
                 }
+                else if (podeTerGravado && ultima == "Retirada" && !capacidade && Casa(j.Titulo, @"^Aten..o!?$") && SoSimNao(j, "capacidade de entrega"))
+                {
+                    // "Capacidade de entrega em <data> esgotada! Continua?" (visto em 26/12). Regra do Ricardo, 26/12: desconsiderar sempre.
+                    // O texto e desenhado e o Windows nao le: vale so logo depois de Retirada, uma vez.
+                    capacidade = true; avisos.Add("CAPACIDADE DE ENTREGA: segui");
+                    diz("Aviso de capacidade de entrega: Sim");
+                    Clica(j, "Sim");
+                }
                 else
                 {
                     Regra regra = null;
@@ -509,7 +517,7 @@ public class Robo
                         botao = "Sim";
                     }
                     if (trocar && regra.Nome == "Quanto contem") { quantidade = TrocaCapsulas(j, p.Capsulas); agora = Assinatura(j); }
-                    diz(regra.Nome + ": " + botao);
+                    diz(regra.Nome + ": " + botao); ultima = regra.Nome;
                     Clica(j, botao);
                 }
                 anterior = agora;
@@ -571,11 +579,12 @@ public class Robo
 
     // Janela "Atencao" so com Sim e Nao. O texto e desenhado e o Windows nao le: so usar logo depois do clique que a provoca.
     // Se der para ler algum texto, tem de ser o esperado.
-    static bool EhPergunta(Janela f, string esperado)
+    static bool EhPergunta(Janela f, string esperado) { return Limpa(f.Titulo) == "atencao" && SoSimNao(f, esperado); }
+    static bool SoSimNao(Janela f, string esperado)
     {
         var cs = Controles(f.H);
         bool outroTexto = cs.Exists(delegate(Controle c) { return !c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf(esperado) < 0; });
-        return Limpa(f.Titulo) == "atencao" && !outroTexto && cs.FindAll(delegate(Controle c) { return c.EhBotao; }).Count == 2 && Botoes(f.H, "Sim").Count == 1 && Botoes(f.H, "Nao").Count == 1;
+        return !outroTexto && cs.FindAll(delegate(Controle c) { return c.EhBotao; }).Count == 2 && Botoes(f.H, "Sim").Count == 1 && Botoes(f.H, "Nao").Count == 1;
     }
 
     void EscolheRequisicao(Pedido p)

@@ -43,6 +43,9 @@ caso qspnaomarcou naomarcou gravar 0 53 1 'ficou N e na requisicao original e S'
 caso dosagem dosagem gravar 0 53 0 'DOSAGEM ACEITA.*2,00' 'PAREI|Atenção!=Cancelar'
 caso dosagemcapsulas dosagem gravar 0 53 1 'quantidade alterada' 'Atenção!=OK|GRAVOU' '' 60
 caso outroaviso outroaviso gravar 0 53 1 'Aviso que eu nao conheco' 'Atenção!=OK|GRAVOU'
+caso capacidade capacidade gravar 0 53 0 'CAPACIDADE DE ENTREGA: segui' 'PAREI|Atenção!=N'
+caso duascapacidades duascapacidades gravar 0 53 1 'fora da ordem' 'GRAVADO;'
+caso outrapergunta2 outrapergunta2 gravar 0 53 1 'fora da ordem' 'GRAVADO;|Atenção!=Sim'
 caso qspduasvezes doisqsp gravar 0 53 1 'mais de uma vez' 'GRAVOU' '' - 0:S
 caso varias varias gravar 0 53 0 '2 formula.s., orcamentos 246199,246200' 'PAREI|INCOMPLETO' '' - 0:N,1:S
 caso variasensaio normal ensaio 0 53 0 'Formula 2 de 2' 'GRAVOU|PAREI' '' - 0:N,1:S

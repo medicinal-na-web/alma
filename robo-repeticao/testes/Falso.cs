@@ -72,6 +72,9 @@ class Falso {
         if (cen == "erronofim") D("Erro", "Falha ao gravar", "OK");
         if (cen == "falhana2" && ++vez == 2) D("Erro", "Falha ao gravar", "OK");
         D("Acréscimo e Desconto", "R$180,00", "&OK", "&Cancelar", "&Logprix"); D("Retirada", "24/12/2026", "&OK", "&Cancelar", "&Recalcular");
+        if (cen == "capacidade" || cen == "duascapacidades") D("Atenção!", "Capacidade de entrega em 01/02/2027 (Segunda) esgotada! Continua?", "&Sim", "&Não");
+        if (cen == "duascapacidades") D("Atenção!", "Capacidade de entrega em 02/02/2027 (Terça) esgotada! Continua?", "&Sim", "&Não");
+        if (cen == "outrapergunta2") D("Atenção!", "Excluir o orçamento?", "&Sim", "&Não");
         D("Orçamento " + (cen == "varias" ? 246199 + vez++ : 246199), "Mais Fórmula(s)?", "&Sim", "&Não"); Consulta();
     }
 }
