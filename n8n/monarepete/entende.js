@@ -6,7 +6,7 @@ const LIBERADOS = ['4544']; // fim do telefone liberado para o teste (numero de 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const SIM = /^(s|sim|isso|isso mesmo|essa|e essa|exato|exatamente|pode|pode ser|ok|certo|correto|confirmo|essa mesma|isso ai|perfeito|claro|beleza|blz|uhum|aham)\b/;
 const NAO = /^(nao|n|nada|errado|outra|nenhuma)\b|nao e essa|nao eh essa|nao e esta/;
-const MUDA = /(mudar|trocar|alterar|aumentar|diminuir|tirar|acrescentar|incluir|sem o|sem a|dobro|metade|outra dose|outra quantidade|mais capsula|menos capsula|\d+\s*(capsulas|caps|doses))/;
+const MUDA = /(mudar|trocar|alterar|aumentar|diminuir|tirar|acrescentar|incluir|sem o|sem a|dobro|metade|outra dose|outra quantidade|mais capsula|menos capsula|\b(mas|porem|so que)\b|\d+\s*(capsula|cap|cp|comprimido|sache|envelope|dose|pote|frasco|unidade|ml\b|g\b|grama|dias\b|mes(es)?\b))/;
 const DESVIO = /(preco|valor|quanto (fica|custa|sai)|desconto|prazo|quando fica|entrega|frete|motoboy|sedex|pix|cartao|parcel)/;
 const NAOSEI = /(nao (sei|lembro|tenho|achei|acho)|perdi|joguei|nao tem|sem (o|a) (pote|embalagem|rotulo|frasco|caixa))/;
 // Mudanca pedida ja na busca: vai ao vendedor. Quantidade (60 capsulas) e conferida com a formula achada, em "Monta a resposta".
