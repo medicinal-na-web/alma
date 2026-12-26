@@ -4,5 +4,5 @@ const r = $input.all().map(i => i.json).filter(j => j.cenario === 't1' && j.libe
 if (!ent || !r || ent.telefone !== '554484014544') return [];
 const fim = /^transferir_/.test(String(r.etapa_depois || ''));
 const etapa = fim ? 'fim' : (r.etapa_depois || 'inicio');
-const candidatos = fim ? [] : (r.candidatos && r.candidatos.length ? r.candidatos.map(c => ({ requisicao: c.requisicao, serie: c.serie })) : ent.candidatos);
-return [{ json: { envio_id: 'monarepete-' + Date.now(), nrpedido: ent.pedido, mobi_corpo: { para: ent.telefone, de: ent.de, texto: r.resposta }, _acao: r.acao, _motivo: r.motivo, _antes: ent.etapa, _etapa: etapa, _texto: ent.texto_cliente, _estado: JSON.stringify({ ultimo: ent.ultimo, candidatos }), _fila: (r.fila || []).map(f => ({ requisicao: f.requisicao, serie: f.serie })) } }];
+const candidatos = fim ? [] : (r.candidatos && r.candidatos.length ? r.candidatos.map(c => ({ requisicao: c.requisicao, serie: c.serie, quantidade: c.quantidade || null, potes: c.potes || null, unidade: c.unidade || null })) : ent.candidatos);
+return [{ json: { envio_id: 'monarepete-' + Date.now(), nrpedido: ent.pedido, mobi_corpo: { para: ent.telefone, de: ent.de, texto: r.resposta }, _acao: r.acao, _motivo: r.motivo, _antes: ent.etapa, _etapa: etapa, _texto: ent.texto_cliente, _estado: JSON.stringify({ ultimo: ent.ultimo, candidatos }), _fila: (r.fila || []).map(f => ({ requisicao: f.requisicao, serie: f.serie, editaveis: f.editaveis })) } }];

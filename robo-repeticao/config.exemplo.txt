@@ -2,7 +2,7 @@ codigo_funcionario = 5040
 # So estes codigos de cliente podem ser repetidos (separados por virgula). Em teste: so o do Ricardo.
 clientes_liberados =
 espera_segundos = 40
-# Quantidades de capsulas que o robo pode usar quando a fila pedir outra (validar com o farmaceutico). Vazio = nao muda.
+# Quantidades que o robo pode usar quando a fila pedir outra. Vazio = nao muda nem quantidade nem potes; qualquer = de 1 a 999; ou uma lista: 30,60,90
 capsulas_permitidas =
 # Endereco da fila no n8n (fluxo ALMA - Fila de repeticao: atende o robo). A chave NAO vai aqui: .\fila.ps1 -GuardarChave
 fila_url =

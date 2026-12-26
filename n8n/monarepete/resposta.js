@@ -14,7 +14,7 @@ function agrupa(rows) {
   for (const l of rows) {
     if (l.NRRQU == null) continue;
     const k = `${l.NRRQU}-${String(l.SERIER).trim()}`;
-    if (!m.has(k)) m.set(k, { requisicao: l.NRRQU, serie: String(l.SERIER).trim(), cliente: l.CDCLI, cliente_pedido: l.CLIPED, volume: l.VOLUME, univol: l.UNIVOL, especie: String(l.ESPECIE || '').trim(), nomes: '', retirada: l.DTRET, entrada: l.DTENTR, controlado: Number(l.CTRL) > 0, sem_cadastro: Number(l.SEMCAD) > 0, itens: [] });
+    if (!m.has(k)) m.set(k, { requisicao: l.NRRQU, serie: String(l.SERIER).trim(), cliente: l.CDCLI, cliente_pedido: l.CLIPED, volume: l.VOLUME, univol: l.UNIVOL, contem: Number(l.QTCONT) || 0, potes: Number(l.QTFOR) || 1, especie: String(l.ESPECIE || '').trim(), nomes: '', retirada: l.DTRET, entrada: l.DTENTR, controlado: Number(l.CTRL) > 0, sem_cadastro: Number(l.SEMCAD) > 0, itens: [] });
     if (l.COMP) m.get(k).nomes += ' | ' + String(l.COMP).toUpperCase();
     if (l.COMP && !/^(COPO|AGUA|BASE|SACHE|EMBALAG|FRASCO|POTE|TAMPA)/i.test(String(l.COMP).trim())) m.get(k).itens.push({ id: l.ITEMID, nome: nomeAtivo(l.COMP), dose: dose(l.QUANT, l.UNIDA) });
   }
@@ -25,10 +25,29 @@ function agrupa(rows) {
 // Tipo dito pelo cliente. Especies 5 e 6 se misturam com as outras: so saem quando a unidade e claramente outra (Ricardo, 26/12).
 const casaTipo = (f, g) => { const u = String(f.univol || '').trim().toUpperCase(); if (g.esp.includes(f.especie)) return true; return ['5', '6'].includes(f.especie) && (!g.uni || g.uni.includes(u)) && (!g.naoUni || !g.naoUni.includes(u)); };
 const quantosTermos = (f, ts) => ts.filter(a => a.some(n => (f.nomes + ' ').includes(n))).length;
-const descreve = f => `${qtd(f.volume, f.univol)}: ${f.itens.slice(0, 6).map(i => `${i.nome} ${i.dose}`.trim()).join(' + ')}${f.itens.length > 6 ? ` e mais ${f.itens.length - 6} componentes` : ''}${f.retirada ? `, retirada em ${data(f.retirada)}` : ''}`;
-const curta = f => `${f.itens.slice(0, 3).map(i => i.nome).join(' + ')}${f.itens.length > 3 ? ' e outros' : ''} (${qtd(f.volume, f.univol)})${f.retirada ? `, retirada em ${data(f.retirada)}` : ''}`;
+const uni = f => String(f.univol || '').trim().toUpperCase();
+// Em UN (volume 1) a quantidade e o "contem"; nas outras, o volume. Em capsula, "contem" e quantas capsulas ha em cada dose.
+const quanto = f => uni(f) === 'UN' && Number(f.volume) === 1 && f.contem > 0 ? f.contem : Number(f.volume);
+// Varias capsulas por dose: diz as doses e o total, para o cliente nao confundir.
+const emDoses = f => uni(f) === 'CAP' && f.contem > 1;
+const medida = f => emDoses(f) ? `${quanto(f)} doses de ${f.contem} cápsulas (${quanto(f) * f.contem} cápsulas)` : qtd(quanto(f), f.univol);
+const tamanho = f => `${f.potes > 1 ? `${f.potes} potes de ` : ''}${medida(f)}`;
+const descreve = f => `${tamanho(f)}: ${f.itens.slice(0, 6).map(i => `${i.nome} ${i.dose}`.trim()).join(' + ')}${f.itens.length > 6 ? ` e mais ${f.itens.length - 6} componentes` : ''}${f.retirada ? `, retirada em ${data(f.retirada)}` : ''}`;
+const curta = f => `${f.itens.slice(0, 3).map(i => i.nome).join(' + ')}${f.itens.length > 3 ? ' e outros' : ''} (${tamanho(f)})${f.retirada ? `, retirada em ${data(f.retirada)}` : ''}`;
+
+// Aplica so o que e editavel. Devolve null quando nada muda, ou o motivo quando nao pode ir ao robo.
+function mudanca(f, e) {
+  const q = e.quantidade && e.quantidade !== quanto(f) && !(uni(f) === 'CAP' && f.contem > 1 && e.quantidade === quanto(f) * f.contem) ? e.quantidade : null;
+  const p = e.potes && e.potes !== f.potes ? e.potes : null;
+  if (e.quantidade && e.unidade && (e.unidade === 'sache' ? uni(f) !== 'ENV' : !['CAP', 'CP', 'UN'].includes(uni(f)))) return { motivo: 'quer_outro_formato' };
+  if (q && (!['CAP', 'CP', 'ENV', 'UN'].includes(uni(f)) || (uni(f) === 'UN' && f.contem > 0 && Number(f.volume) !== 1))) return { motivo: 'quantidade_nao_suportada' };
+  return q || p ? { quantidade: q, potes: p } : null;
+}
+const mudada = (f, m) => ({ ...f, retirada: null, volume: m.quantidade && !(uni(f) === 'UN' && f.contem > 0) ? m.quantidade : f.volume, contem: m.quantidade && uni(f) === 'UN' && f.contem > 0 ? m.quantidade : f.contem, potes: m.potes || f.potes });
+const oQueMuda = (f, m) => [m.quantidade ? `${medida(mudada(f, m))} em vez de ${emDoses(f) ? medida(f) : quanto(f)}` : '', m.potes ? `${m.potes} ${m.potes === 1 ? 'pote' : 'potes'} em vez de ${f.potes}` : ''].filter(Boolean).join(' e ');
 
 const T = {
+  mudou: [(f, m) => `Fica assim: ${descreve(mudada(f, m))}. Ou seja, ${oQueMuda(f, m)}, com os mesmos ativos e as mesmas doses. Posso preparar desse jeito?`, (f, m) => `Então fica com ${oQueMuda(f, m)}: ${descreve(mudada(f, m))}. Os ativos e as doses continuam iguais. Confirma pra mim?`],
   pergunta: [
     'Claro! Qual fórmula você quer repetir? Se tiver a embalagem aí, me passa o número que vem no rótulo, algo como 123456-0.',
     'Com certeza! Me conta qual fórmula você quer repetir. Se estiver com o pote aí, o número do rótulo (tipo 123456-0) já me ajuda a achar rapidinho.',
@@ -74,9 +93,9 @@ for (const it of $('Entende a mensagem').all()) {
     }
     // sem composicao no cadastro nao da para o cliente conferir
     const semNome = forms.length; forms = forms.filter(f => f.itens.length); const escondeu = semNome > forms.length;
-    // disse a quantidade: fica a formula com ela; se nenhuma tem, e mudanca e vai ao vendedor
-    let outraQtd = false;
-    if (b.quantidade && forms.length) { const s = forms.filter(f => Number(f.volume) === b.quantidade); if (s.length) forms = s; else outraQtd = true; }
+    // disse a quantidade: fica a formula com ela; se nenhuma tem, e mudanca de quantidade, que o robo faz (Ricardo, 26/12). Em g ou ml vai ao vendedor
+    if (b.quantidade && forms.length) { const s = forms.filter(f => quanto(f) === b.quantidade); if (s.length) forms = s; }
+    const outraQtd = b.gml && forms.length && forms.every(f => ['G', 'ML'].includes(uni(f))) && !forms.some(f => Number(f.volume) === b.gml || f.contem === b.gml);
     if (escondeu && (!forms.length || c.acao === 'busca_ultimo')) paraVendedor('formula_sem_composicao');
     else if (outraQtd) paraVendedor('quer_outra_quantidade');
     else if (c.acao === 'busca_numero' && outro.length && !forms.length) paraVendedor('requisicao_de_outro_cliente');
@@ -87,23 +106,35 @@ for (const it of $('Entende a mensagem').all()) {
     } else {
       // so formulas diferentes, mais recentes primeiro, ate 4
       const vistos = new Set();
-      forms = forms.sort((a, b) => new Date(b.entrada) - new Date(a.entrada)).filter(f => { const k = f.itens.map(i => i.nome + i.dose).join('|') + f.volume; if (vistos.has(k)) return false; vistos.add(k); return true; });
+      forms = forms.sort((a, b) => new Date(b.entrada) - new Date(a.entrada)).filter(f => { const k = f.itens.map(i => i.nome + i.dose).join('|') + tamanho(f); if (vistos.has(k)) return false; vistos.add(k); return true; });
       // disse so o tipo: primeiro as especies que batem, depois as 5 e 6 que podem ser
       if (c.acao === 'busca_tipo' && b.regra) forms = [...forms.filter(f => b.regra.esp.includes(f.especie)), ...forms.filter(f => !b.regra.esp.includes(f.especie))];
       r.achadas = forms.length; forms = forms.slice(0, c.acao === 'busca_ultimo' ? 9 : 4); // o ultimo pedido aparece inteiro
-      r.candidatos = forms.map(f => ({ requisicao: f.requisicao, serie: f.serie, descricao: descreve(f), controlado: f.controlado, sem_cadastro: f.sem_cadastro }));
+      r.candidatos = forms.map(f => ({ requisicao: f.requisicao, serie: f.serie, descricao: descreve(f), controlado: f.controlado, sem_cadastro: f.sem_cadastro, quantidade: b.quantidade || null, potes: b.potes || null, unidade: b.unidade || null }));
+      const m1 = forms.length === 1 ? mudanca(forms[0], b) : null;
+      if (m1 && m1.motivo) { r.candidatos = []; paraVendedor(m1.motivo); }
+      else if (m1 && r.tipo_usado !== false) { r.resposta = `Achei a sua fórmula! ${pick(T.mudou)(forms[0], m1)}`; r.etapa_depois = 'repete_confirma'; }
+      else if (m1) { r.candidatos = []; paraVendedor('quer_outro_formato'); }
+      else
       if (forms.length === 1) { r.resposta = r.tipo_usado === false ? pick(T.outroTipo)(NOME_TIPO[b.tipo], descreve(forms[0])) : pick(T.achou)(forms[0]); r.etapa_depois = 'repete_confirma'; }
       else { r.resposta = (r.tipo_usado === false ? `${NOME_TIPO[b.tipo]} eu não encontrei. ` : '') + pick(T.lista)(forms.map((f, k) => `${k + 1}. ${curta(f)}`).join('\n')); r.etapa_depois = 'repete_escolhe'; }
     }
-  } else if (c.acao === 'pronto_para_fila') {
-    const esc = agrupa(rows);
+  } else if (c.acao === 'pronto_para_fila' || c.acao === 'confirmar_mudanca') {
+    const esc = agrupa(rows); const pedido = f => (c.escolhidas || []).find(e => String(e.requisicao) === String(f.requisicao) && String(e.serie).trim() === f.serie) || {};
+    const mud = esc.map(f => mudanca(f, pedido(f)));
     if (!esc.length || esc.length < (c.escolhidas || []).length) paraVendedor('formula_nao_encontrada_na_conferencia');
     else if (esc.some(f => f.controlado)) paraVendedor('tem_controlado');
     else if (esc.some(f => f.sem_cadastro)) paraVendedor('item_sem_cadastro');
     else if (esc.some(f => f.cliente !== f.cliente_pedido)) paraVendedor('requisicao_de_outro_cliente');
+    else if (mud.some(m => m && m.motivo)) paraVendedor(mud.find(m => m && m.motivo).motivo);
+    else if (c.acao === 'confirmar_mudanca') {
+      r.candidatos = esc.map((f, k) => ({ requisicao: f.requisicao, serie: f.serie, quantidade: mud[k] ? mud[k].quantidade : null, potes: mud[k] ? mud[k].potes : null }));
+      r.resposta = mud[0] ? `${pick(['Certo!', 'Combinado!'])} ${pick(T.mudou)(esc[0], mud[0])}` : pick(T.achou)(esc[0]); r.etapa_depois = 'repete_confirma';
+    }
     else {
       r.resposta = pick(T.fila); r.etapa_depois = 'transferir_usuario_robo_em_atendimento';
-      r.fila = esc.map(f => ({ pedido: c.pedido, requisicao: String(f.requisicao), serie: f.serie, capsulas: '', modo: 'ensaio', status: 'NOVO' }));
+      // Payload do robo: so "editaveis" muda. O resto (cliente, doses, forma, Q.S.P.) a fila le no banco, nao vem da conversa.
+      r.fila = esc.map((f, k) => ({ pedido: c.pedido, requisicao: String(f.requisicao), serie: f.serie, editaveis: { quantidade: (mud[k] && mud[k].quantidade) || '', potes: (mud[k] && mud[k].potes) || '' }, modo: 'ensaio', status: 'NOVO' }));
     }
   }
   out.push({ json: r });

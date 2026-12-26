@@ -26,7 +26,7 @@ Y
   if [ $rc = $6 ] && grep -qE -- "$7" $d/saida.txt && ! grep -qE -- "$8" $d/saida.txt; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/saida.txt; falhas=1; fi; rm -rf $d; }
 caso soensaia '-Uma' '' enviar 0 0 'CICLO 10000001 -Telefone 44999999999 -PelaFila$' '-Gravar|501'
 caso anotou '-Uma' '' ensaio 0 0 '"resultado": "FEITO"' 'PAREI'
-caso filacsv '-Uma' '' ensaio 0 0 '^10000001;7;0;53;53;0;0;;S' 'PAREI'
+caso filacsv '-Uma' '' ensaio 0 0 '^10000001;7;0;53;53;0;0;;;;S' 'PAREI'
 caso gravasemenviar '-Gravar -Uma' 'GRAVAR' enviar 0 0 'PelaFila -Gravar$' 'Gravar -Enviar$'
 caso enviatudo '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 'PelaFila -Gravar -Enviar$' 'PAREI'
 caso orcamento '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 '"orcamento": "501"' 'PAREI'
@@ -34,6 +34,8 @@ ENTREGA=NAO_ENTREGUE caso naoentregue '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' e
 ENTREGA=ENTREGUE caso entregue '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 'Mensagem: ENTREGUE' 'PAREI'
 caso entregaantiga '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' enviar 0 0 'Terminou no modo enviar' 'Mensagem:'
 caso filapedeensaio '-Gravar -Enviar -Uma' 'GRAVAR E ENVIAR' ensaio 0 0 'PelaFila$' '-Gravar'
+caso comudanca '-Uma' '' x 0 0 '^10000001;7;0;53;53;0;0;60;2;CAP/120/3/1;S' 'PAREI' '{"tem":true,"pedido":"10000001","modo":"ensaio","telefone":"44999999999","formulas":[{"requisicao":"7","serie":"0","cliente":"53","capsulas":"60","potes":"2","original":"CAP/120/3/1","qsp":"S"}]}'
+caso originalruim '-Uma' '' x 0 1 'formula incompleta' 'CICLO' '{"tem":true,"pedido":"10000001","modo":"ensaio","telefone":"44999999999","formulas":[{"requisicao":"7","serie":"0","cliente":"53","capsulas":"60","potes":"2","original":"CAP;1","qsp":"S"}]}'
 caso semconfirmar '-Gravar -Enviar -Uma' 'GRAVAR' enviar 0 1 'Cancelado' 'REDE|CICLO'
 caso cicloparou '' '' ensaio 1 1 '"resultado": "PAROU"' 'terminado e anotado|Fila vazia'
 caso vazia '-Uma' '' x 0 0 'Fila vazia' 'CICLO' '{"tem":false,"motivo":"Fila vazia."}'

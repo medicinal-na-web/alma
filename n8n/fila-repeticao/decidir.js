@@ -6,6 +6,10 @@ const linhas = $('Linhas novas').all().map(i => i.json);
 const achado = {};
 for (const i of $input.all()) if (i.json.ID) achado[String(i.json.ID)] = i.json;
 const t = v => String(v ?? '').trim();
+// Retrato travado da requisicao: UNIDADE/VOLUME/CONTEM/POTES. O robo so mexe se a tela mostrar exatamente isto.
+const original = a => { const o = [t(a.UNIVOL).toUpperCase(), ...[a.VOLUME, a.QTCONT, a.QTFOR].map(v => t(v) === '' ? '' : String(Number(v)))].join('/'); return /^[A-Z]{1,4}(\/\d{1,4}(\.\d+)?){2}\/[1-9]\d?$/.test(o) ? o : ''; };
+// UN: a quantidade e o "contem" e so vale com volume 1.
+const daParaMudar = o => { const [u, v, c] = o.split('/'); return ['CAP', 'CP', 'ENV'].includes(u) || (u === 'UN' && (v === '1' || c === '0')); };
 const saida = linhas.map(l => {
   const a = achado[String(l.id)]; let motivo = '';
   const fone = t(a && a.TELEFONE).replace(/\D/g, '').replace(/^0+/, '');
@@ -18,8 +22,11 @@ const saida = linhas.map(l => {
   else if (Number(a.SEM_CADASTRO) !== 0) motivo = 'Tem item sem cadastro: nao da para saber se e controlado.';
   else if (!['S', 'N'].includes(t(a.QSP))) motivo = 'Q.S.P. da requisicao original nao esta claro.';
   else if (t(l.capsulas) !== '' && !/^[1-9]\d{0,2}$/.test(t(l.capsulas))) motivo = 'Quantidade de capsulas invalida.';
+  else if (t(l.potes) !== '' && !/^[1-9]\d?$/.test(t(l.potes))) motivo = 'Numero de potes invalido.';
+  else if ((t(l.capsulas) !== '' || t(l.potes) !== '') && !original(a)) motivo = 'Nao sei ler a quantidade da requisicao original.';
+  else if (t(l.capsulas) !== '' && !daParaMudar(original(a))) motivo = 'Quantidade em gramas ou ml nao e mudada pelo robo.';
   else if (!/^\d{10,11}$/.test(fone)) motivo = 'Pedido sem telefone valido.';
-  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', telefone: fone };
+  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', telefone: fone };
 });
 for (const s of saida) {
   const mesmas = saida.filter(x => x.pedido === s.pedido);
@@ -27,8 +34,8 @@ for (const s of saida) {
   if (!s.motivo && mesmas.some(x => x.modo !== s.modo)) s.motivo = 'O pedido tem linhas com modos diferentes.';
 }
 return saida.map(s => {
-  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', telefone: '' } };
+  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', original: '', telefone: '' } };
   const outra = saida.find(x => x.pedido === s.pedido && x.motivo);
   const motivo = s.motivo || (outra ? 'Outra formula do mesmo pedido precisa do vendedor.' : '');
-  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, telefone: motivo ? '' : s.telefone } };
+  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, original: s.original, telefone: motivo ? '' : s.telefone } };
 });

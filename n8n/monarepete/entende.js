@@ -13,6 +13,24 @@ const NAOSEI = /(nao (sei|lembro|tenho|achei|acho)|perdi|joguei|nao tem|sem (o|a
 const MUDA_BUSCA = /\b(mudar|trocar|alterar|aumentar|diminuir|tirar|tirando|retirar|acrescentar|acrescentando|adicionar|incluir|dobro|metade|outra dose|no lugar|menos (o|a|os|as)|sem (o|a|os|as) (?!pote|embalagem|rotulo|frasco|caixa|numero|receita))\b|\b(para|pra|por)\s*\d+\s*(dias|mes|meses)\b/;
 const ULTIMO = /(ultim[ao]s? (pedido|formula|compra|receita|vez|manipulac|requisic|medicac)|(pedido|formula|compra|receita|vez|mes) (anterior|passad[ao])|mesmo pedido|mesma receita|(meu|o) ultimo)/;
 
+// Regra do Ricardo (26/12 18h23): quantidade (capsulas, comprimidos, saches, unidades) e numero de potes o robo muda; o resto vai ao vendedor.
+// Acha "60 capsulas", "2 potes" etc. Devolve tambem o texto sem essas partes, para ver se o cliente pediu mais alguma coisa.
+const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 };
+const VERBO = '(?:(?:quero |queria |gostaria de |pode |so )?(?:mudar|mudando|trocar|trocando|alterar|alterando|aumentar|aumentando|diminuir|diminuindo)(?: (?:a|o|as|os|so|de|da|das|do|dos|quantidade|qtd|numero|volume|potes?|capsulas?|saches?|\\d{1,3}))* (?:para|pra|por|com) )?';
+const RE_VEZ = /\b(em vez|ao inves|no lugar) d[eao]s? \d{1,3}( (capsulas?|caps?|cps?|comprimidos?|saches?|sachets?|envelopes?|unidades?|potes?|frascos?))?\b/g;
+const RE_QTD = new RegExp(VERBO + '\\b(\\d{1,4})\\s*(capsulas?|caps?|cps?|comprimidos?|saches?|sachets?|envelopes?|unidades?)\\b', 'g');
+const RE_POTES = new RegExp(VERBO + '\\b(\\d{1,3}|um|uma|dois|duas|tres|quatro|cinco|seis)\\s*(potes?|frascos?)\\b', 'g');
+function pedeQuantidade(t) {
+  let resto = t.replace(RE_VEZ, ' '); const qs = new Set(), ps = new Set(); let unidade = null;
+  resto = resto.replace(RE_POTES, (_, n) => { ps.add(NUM[n] || +n); return ' '; });
+  resto = resto.replace(RE_QTD, (_, n, u) => { qs.add(+n); unidade = /^(sache|sachet|envelope)/.test(u) ? 'sache' : /^unidade/.test(u) ? null : 'capsula'; return ' '; });
+  // dois numeros diferentes, ou fora do comum = nao arrisca
+  const confuso = qs.size > 1 || ps.size > 1 || [...qs].some(n => n < 1 || n > 360) || [...ps].some(n => n < 1 || n > 12);
+  return { quantidade: qs.size ? [...qs][0] : null, potes: ps.size ? [...ps][0] : null, unidade, confuso, resto, tem: qs.size + ps.size > 0 };
+}
+// Na confirmacao, so estas palavras podem sobrar ao lado da quantidade. Qualquer outra (dose, mais forte, sem X, 60 dias) vai ao vendedor.
+const PODE_SOBRAR = new Set('s sim isso mesmo mesma essa esse e exato exatamente pode ser ok certo correto confirmo ai perfeito claro beleza blz uhum aham nao so somente apenas que mas porem agora dessa desta vez quero queria gostaria prefiro preciso de do da das dos com em cada a o as os um uma favor por me faz fazer manda mandar coloca vou querer obrigado obrigada oi bom boa dia tarde noite'.split(' '));
+
 // Tipo dito pelo cliente. ESP = especies que casam. As 5 e 6 se misturam com as outras (Ricardo, 26/12):
 // nunca saem pela especie, so quando a unidade diz claramente que e outra coisa (ex.: creme pedido, formula em capsulas).
 const TIPOS = {
@@ -52,7 +70,7 @@ for (const it of $input.all()) {
   const t = norm(c.texto_cliente);
   const r = { ...c, cen, pedido, acao: null, sql: null, liberado: LIBERADOS.some(f => String(c.telefone || '').endsWith(f)) };
   const cliPed = `(SELECT FIRST 1 m.CDCLIWEB FROM FC0M000 m WHERE m.NRPEDIDO = ${pedido || 0} AND m.CDFILPEDIDO = 31)`;
-  const cols = `'${cen}' AS CEN, r.NRRQU, r.SERIER, r.CDCLI, ${cliPed} AS CLIPED, r.VOLUME, r.UNIVOL, CAST(TRIM(CAST(r.TPFORMAFARMA AS VARCHAR(5))) AS VARCHAR(5)) AS ESPECIE, CAST(r.DTRET AS VARCHAR(10)) AS DTRET, CAST(r.DTENTR AS VARCHAR(10)) AS DTENTR, TRIM(COALESCE(p.DESCR, q.DESCR)) AS COMP, i.QUANT, i.UNIDA, i.ITEMID,
+  const cols = `'${cen}' AS CEN, r.NRRQU, r.SERIER, r.CDCLI, ${cliPed} AS CLIPED, r.VOLUME, r.UNIVOL, r.QTCONT, r.QTFOR, CAST(TRIM(CAST(r.TPFORMAFARMA AS VARCHAR(5))) AS VARCHAR(5)) AS ESPECIE, CAST(r.DTRET AS VARCHAR(10)) AS DTRET, CAST(r.DTENTR AS VARCHAR(10)) AS DTENTR, TRIM(COALESCE(p.DESCR, q.DESCR)) AS COMP, i.QUANT, i.UNIDA, i.ITEMID,
  (SELECT COUNT(*) FROM FC12110 x LEFT JOIN FC03000 px ON px.CDPRO = x.CDPRO LEFT JOIN FC03000 qx ON qx.CDPRO = x.CDPRIN WHERE x.CDFIL = r.CDFIL AND x.NRRQU = r.NRRQU AND x.SERIER = r.SERIER AND (TRIM(COALESCE(px.PORTA, '')) <> '' OR px.INDSNGPC = 'S' OR TRIM(COALESCE(qx.PORTA, '')) <> '' OR qx.INDSNGPC = 'S' OR TRIM(COALESCE(x.PORTA, '')) <> '' OR COALESCE(x.QTREALPSICO, 0) > 0)) AS CTRL,
  (SELECT COUNT(*) FROM FC12110 x LEFT JOIN FC03000 px ON px.CDPRO = x.CDPRO LEFT JOIN FC03000 qx ON qx.CDPRO = x.CDPRIN WHERE x.CDFIL = r.CDFIL AND x.NRRQU = r.NRRQU AND x.SERIER = r.SERIER AND px.CDPRO IS NULL AND qx.CDPRO IS NULL) AS SEMCAD`;
   // TPCMP: C = componente, S = produto pronto (ex.: shampoo pronto; ha formulas das especies 4, 5 e 6 so com S).
@@ -64,23 +82,34 @@ for (const it of $input.all()) {
 
   if (!pedido) { r.acao = 'vendedor'; r.motivo = 'sem_pedido'; r.sql = vazio; out.push({ json: r }); continue; }
 
+  const muda = pedeQuantidade(t);
   if (etapa === 'repete_confirma' || etapa === 'repete_escolhe') {
+    const sobra = muda.resto.split(/[^a-z0-9]+/).filter(Boolean);
+    const soQuantidade = !muda.confuso && !/\b(outra|a|as) d[eao]s? *$/.test(t.slice(0, t.search(/\d/))) && sobra.every(w => PODE_SOBRAR.has(w) || (etapa === 'repete_escolhe' && /^([1-9]|numero|opcao|primeira|segunda)$/.test(w)));
     if (DESVIO.test(t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; }
-    else if (MUDA.test(t)) { r.acao = 'vendedor'; r.motivo = 'quer_mudar_formula'; }
+    else if (muda.tem ? soQuantidade === false : MUDA.test(t)) { r.acao = 'vendedor'; r.motivo = 'quer_mudar_formula'; }
     else if (etapa === 'repete_escolhe') {
       const cand = c.candidatos || [];
       let esc = [];
       if (/(todas|as duas|os dois|ambas|as tres)/.test(t)) esc = cand.map((_, k) => k);
-      else esc = [...new Set((t.match(/\b[1-9]\b/g) || []).map(n => +n - 1))].filter(k => k < cand.length);
+      else esc = [...new Set((muda.resto.match(/\b[1-9]\b/g) || []).map(n => +n - 1))].filter(k => k < cand.length);
+      if (!esc.length && muda.tem && cand.length === 1) esc = [0];
       if (esc.length) { r.acao = 'pronto_para_fila'; r.escolhidas = esc.map(k => cand[k]); }
       else if (NAO.test(t)) { r.acao = 'vendedor'; r.motivo = 'nenhuma_da_lista'; }
       else { r.acao = 'vendedor'; r.motivo = 'escolha_nao_entendida'; }
     } else {
-      if (SIM.test(t) && !NAO.test(t)) { r.acao = 'pronto_para_fila'; r.escolhidas = c.candidatos || []; }
+      if (muda.tem || (SIM.test(t) && !NAO.test(t))) { r.acao = 'pronto_para_fila'; r.escolhidas = c.candidatos || []; }
       else if (NAO.test(t)) { r.acao = 'vendedor'; r.motivo = 'cliente_disse_que_nao_e'; }
       else { r.acao = 'vendedor'; r.motivo = 'confirmacao_nao_entendida'; }
     }
     if (r.acao === 'pronto_para_fila') {
+      // Quantidade ou potes novos: mostra a formula mudada e espera outro sim. Da lista, a mudanca pedida antes tambem e mostrada.
+      const jaMudou = r.escolhidas.some(e => e.quantidade || e.potes);
+      if (muda.tem || (jaMudou && etapa === 'repete_escolhe')) {
+        r.escolhidas = r.escolhidas.map(e => ({ ...e, quantidade: muda.quantidade || e.quantidade || null, potes: muda.potes || e.potes || null, unidade: muda.unidade || e.unidade || null }));
+        if (r.escolhidas.length === 1) r.acao = 'confirmar_mudanca';
+        else { r.acao = 'vendedor'; r.motivo = 'mudanca_em_varias_formulas'; r.sql = vazio; out.push({ json: r }); continue; }
+      }
       // confere de novo controlado/cadastro das escolhidas, direto pela chave
       const ors = r.escolhidas.map(e => `(r.NRRQU = ${+e.requisicao || 0} AND r.SERIER = '${String(e.serie).replace(/\D/g, '') || '0'}')`).join(' OR ');
       r.sql = `SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND (${ors || '1=0'})`;
@@ -103,13 +132,13 @@ for (const it of $input.all()) {
     r.sql = `SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND r.NRRQU = ${+soNumero[1]}`;
     out.push({ json: r }); continue;
   }
-  if (MUDA_BUSCA.test(t)) { r.acao = 'vendedor'; r.motivo = 'quer_mudar_formula'; r.sql = vazio; out.push({ json: r }); continue; }
+  if (muda.confuso || MUDA_BUSCA.test(muda.resto)) { r.acao = 'vendedor'; r.motivo = 'quer_mudar_formula'; r.sql = vazio; out.push({ json: r }); continue; }
 
   const ts = termos(t);
   const tipos = Object.keys(TIPOS).filter(k => TIPOS[k].re.test(t));
   const tipo = tipos.length === 1 ? tipos[0] : null; // dois tipos na mesma frase: nao filtra
-  const q = t.match(/\b(\d{1,3})\s*(capsulas?|caps?|cps?|comprimidos?|saches?|sachets?|envelopes?)\b/);
-  r.busca = { termos: ts, tipo, quantidade: q ? +q[1] : null, regra: tipo ? { esp: TIPOS[tipo].esp, uni: TIPOS[tipo].uni || null, naoUni: TIPOS[tipo].naoUni || null } : null };
+  const gml = t.match(/\b(\d{1,3})\s*(ml|g|gramas?)\b/);
+  r.busca = { termos: ts, tipo, quantidade: muda.quantidade, potes: muda.potes, unidade: muda.unidade, gml: gml ? +gml[1] : null, regra: tipo ? { esp: TIPOS[tipo].esp, uni: TIPOS[tipo].uni || null, naoUni: TIPOS[tipo].naoUni || null } : null };
   if (ts.length) {
     // Aqui o tipo nao entra no SQL: "Monta a resposta" filtra e, se nada sobrar, mostra o que achou pelo ativo.
     const cond = ts.flat().map(a => `UPPER(py.DESCR) CONTAINING '${a}' OR UPPER(qy.DESCR) CONTAINING '${a}'`).join(' OR ');

@@ -27,7 +27,7 @@ function Chama($corpo) {
 function Confere($p) { # o que chega da rede e conferido antes de virar fila.csv
     if ("$($p.pedido)" -notmatch '^\d{6,10}$' -or "$($p.telefone)" -notmatch '^\d{10,11}$' -or @('ensaio', 'gravar', 'enviar') -notcontains $p.modo -or !@($p.formulas).Count) { throw 'A fila devolveu um pedido incompleto.' }
     foreach ($f in @($p.formulas)) {
-        if ("$($f.requisicao)" -notmatch '^\d{1,9}$' -or "$($f.serie)" -notmatch '^\d$' -or "$($f.cliente)" -notmatch '^\d+$' -or "$($f.capsulas)" -notmatch '^\d{0,3}$' -or "$($f.qsp)" -cnotmatch '^[SN]$') { throw 'A fila devolveu uma formula incompleta.' }
+        if ("$($f.requisicao)" -notmatch '^\d{1,9}$' -or "$($f.serie)" -notmatch '^\d$' -or "$($f.cliente)" -notmatch '^\d+$' -or "$($f.capsulas)" -notmatch '^\d{0,3}$' -or "$($f.potes)" -notmatch '^\d{0,2}$' -or "$($f.original)" -notmatch '^([A-Z]{1,4}(/\d{1,4}(\.\d+)?){3})?$' -or "$($f.qsp)" -cnotmatch '^[SN]$') { throw 'A fila devolveu uma formula incompleta.' }
     }
 }
 
@@ -57,7 +57,7 @@ try {
         $modo = 'ensaio'; if ($Gravar -and $p.modo -ne 'ensaio') { $modo = 'gravar' }; if ($Enviar -and $p.modo -eq 'enviar') { $modo = 'enviar' }
         Diz "Pedido $($p.pedido), $(@($p.formulas).Count) formula(s), modo: $modo"
         # Controlado, cadastro e cliente do pedido ja foram conferidos no banco: a fila so entrega linha PRONTO.
-        $linhas = @('pedido;requisicao;serie;cliente;cliente_pedido;itens_controlados;itens_sem_cadastro;capsulas;qsp') + @($p.formulas | ForEach-Object { "$($p.pedido);$($_.requisicao);$($_.serie);$($_.cliente);$($_.cliente);0;0;$($_.capsulas);$($_.qsp)" })
+        $linhas = @('pedido;requisicao;serie;cliente;cliente_pedido;itens_controlados;itens_sem_cadastro;capsulas;potes;original;qsp') + @($p.formulas | ForEach-Object { "$($p.pedido);$($_.requisicao);$($_.serie);$($_.cliente);$($_.cliente);0;0;$($_.capsulas);$($_.potes);$($_.original);$($_.qsp)" })
         Set-Content (Join-Path $PSScriptRoot 'fila.csv') $linhas -Encoding ASCII
         $resto = @("$($p.pedido)", '-Telefone', "$($p.telefone)", '-PelaFila'); if ($modo -ne 'ensaio') { $resto += '-Gravar' }; if ($modo -eq 'enviar') { $resto += '-Enviar' }
         $comecou = (Get-Date).AddSeconds(-1)

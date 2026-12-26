@@ -1,7 +1,8 @@
 // Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
 class Falso {
-    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem; static CheckBox cxQsp; static int vez = 0;
+    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem, volume, potes; static CheckBox cxQsp; static int vez = 0;
+    static bool Cap { get { return cen == "capsula" || cen == "avisovolume" || cen == "mexeucontem" || cen == "semcaixas"; } }
     static void Consulta() { bok.Enabled = bca.Enabled = false; } // no sistema real a janela Orcamentos fica aberta, em consulta
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
@@ -28,9 +29,13 @@ class Falso {
         if (cen == "outrapergunta") D("Aviso", "Apagar tudo?", "&Sim", "&Não");
         if (cen == "ia") D("Atenção", "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?", "&Sim", "&Não");
         orc = J("FórmulaCerta - Orçamentos 6.0.1148", 800, 450);
-        E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true); contem = E(orc, "", 5, 80, true); E(orc, "1,00", 80, 80, true);
+        E(orc, "0", 5, 5, false); var cli = E(orc, "", 5, 40, true); volume = E(orc, "", 60, 80, true); E(orc, "2880", 300, 80, true); potes = E(orc, "", 5, 120, true); E(orc, "1", 100, 120, true); contem = E(orc, "", 5, 160, true);
+        var forma = new ComboBox { Left = 5, Top = 80, Width = 45 }; forma.Text = "5"; orc.Controls.Add(forma);
+        if (cen != "semcaixas") foreach (var k in new[] { "Lib.Prolongada", "Blister" }) orc.Controls.Add(new CheckBox { Text = k, FlatStyle = FlatStyle.System, Left = 400, Top = k == "Blister" ? 160 : 120, Height = 20 });
+        if (cen == "avisovolume") volume.Leave += delegate { D("Aviso", "Volume alterado", "OK"); };
+        if (cen == "mexeucontem") volume.Leave += delegate { contem.Text = "9,00"; };
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
-        cxQsp = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 80 }; orc.Controls.Add(cxQsp);
+        cxQsp = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 140 }; orc.Controls.Add(cxQsp);
         bok = B(orc, "&OK", 600, 5, delegate { orc.BeginInvoke((Action)Fluxo); });
         bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", cen == "outraatencao" ? "Excluir o pedido inteiro?" : "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
         orc.FormClosed += delegate { L("orc=Fechou"); };
@@ -46,7 +51,7 @@ class Falso {
             if (y == 75) r.CheckedChanged += delegate { if (r.Checked && fi == null) { fi = E(g, "0001", 200, 30, true); n = E(g, "", 270, 30, true); s = E(g, "0", 340, 30, true); n.MaxLength = 6; } }; }
         B(f, "&OK", 5, 220, delegate { L("req=" + n.Text + "-" + s.Text); f.Close(); }); B(f, "&Cancelar", 200, 220, null);
         f.ShowDialog();
-        System.Threading.Thread.Sleep(400); contem.Text = "90,00"; cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM";
+        System.Threading.Thread.Sleep(400); contem.Text = Cap ? "3,00" : "90,00"; volume.Text = Cap ? "120,00" : "1,00"; potes.Text = "1"; cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM";
     }
     static void Fluxo() {
         D("Cadastro de Clientes", "cadastro", "&Atualizar", "&Cancelar");
@@ -65,7 +70,7 @@ class Falso {
         if (cen == "doisqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");
         var vb = J("Volume-Base 1,00 UN", 420, 200); var q = E(vb, contem.Text, 5, 5, true);
         B(vb, "&Ok", 5, 80, delegate { if (cen != "naomudou") contem.Text = decimal.Parse(q.Text.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); vb.Close(); });
-        B(vb, "&Cancelar", 200, 80, null); vb.ShowDialog(); L("contem=" + contem.Text);
+        B(vb, "&Cancelar", 200, 80, null); vb.ShowDialog(); L("contem=" + contem.Text); L("volume=" + volume.Text + " potes=" + potes.Text);
         if (D("Confirmação", cen == "outraconfirmacao" ? "Excluir a fórmula?" : "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
         L("GRAVOU");
         D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");

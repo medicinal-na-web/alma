@@ -22,9 +22,17 @@ O robô se recusa a começar, ou para e deixa a tela como está, quando:
 
 Tudo fica em `registro.csv`. Para parar: Ctrl+C, ou um arquivo `PARAR.txt` na pasta.
 
-## Mudar a quantidade de cápsulas
+## Mudar a quantidade ou o número de potes
 
-Preencher a coluna `capsulas` da `fila.csv` (vazia = igual à requisição). O robô só aceita as quantidades de `capsulas_permitidas` no `config.txt`, troca o número na janela Volume-Base e, antes de "Dados corretos?", confere se a fórmula mostra a quantidade nova. Se não mostrar, para. Dose, componente e forma não são alterados pelo robô.
+Regra do Ricardo (26/12, 18:23): quantidade e potes o robô muda sozinho. Dose, componente, forma e controlado vão ao vendedor.
+
+Três colunas da `fila.csv`: `capsulas` e `potes` (vazias = igual à requisição) e `original`, o retrato da requisição no banco: `UNIDADE/VOLUME/CONTEM/POTES`, por exemplo `CAP/120/3/1`.
+
+- Cápsula, comprimido e sachê: a quantidade é o **Volume** (doses). O "Contém" é quantas cápsulas há em cada dose e nunca é trocado, porque mudaria a dose.
+- `UN` com volume 1: a quantidade é o "Contém", trocado na janela Volume-Base.
+- Gramas e ml: só o número de potes muda. Quantidade diferente vai ao vendedor.
+
+O robô só escreve se a tela mostrar exatamente o `original`. Antes de "Dados corretos?" confere de novo os três campos. Aviso de dosagem com quantidade ou potes mudados: para. `capsulas_permitidas` no `config.txt`: vazio = não muda nada, `qualquer` = 1 a 999, ou uma lista. Faltam os limites do farmacêutico.
 
 ## Q.S.P. igual ao original
 
@@ -98,13 +106,13 @@ A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o tota
 
 ## Fila (`fila.ps1`)
 
-1. Alguém (depois, a Mônica) põe linhas na tabela do n8n `ALMA fila repeticao`: pedido, requisicao, serie, capsulas (vazio = igual), modo (`ensaio`, `gravar` ou `enviar`) e status `NOVO`. Uma linha por fórmula.
+1. Alguém (depois, a Mônica) põe linhas na tabela do n8n `ALMA fila repeticao`: pedido, requisicao, serie, capsulas e potes (vazios = iguais), modo (`ensaio`, `gravar` ou `enviar`) e status `NOVO`. Uma linha por fórmula.
 2. O fluxo `UX2uJETeNQnBBQPW` confere no banco, só com SELECT: cliente, item controlado, cadastro, Q.S.P. e telefone. Marca `PRONTO` ou `VENDEDOR`, com o motivo. Se uma fórmula não serve, o pedido inteiro vai ao vendedor.
 3. No servidor 208, o `fila.ps1` pede o próximo pedido ao fluxo `MQH0VTpnDY1kOyKc`, roda o `ciclo.ps1 -PelaFila` e devolve o resultado: `FEITO` ou `PAROU`.
 
 - `.\fila.ps1` só ensaia; `-Gravar` pode gravar; `-Gravar -Enviar` pode enviar, com uma confirmação no começo que vale para a sessão. Vale sempre o menor entre a linha da fila e a sessão. `-Uma` atende um pedido e termina. `PARAR.txt` ou Ctrl+C param.
 - Se um pedido para, a fila inteira para. Linha `PEGO` sem resultado bloqueia as próximas até uma pessoa conferir e corrigir o status na tabela.
-- Entrada pela Mônica (MONAREPETE, no mesmo n8n): subfluxo `t1IxpTD663kHCK9f`, publicado em 26/12 para o teste no número do Ricardo. Recebe `{ pedido, modo, formulas: [{ requisicao, serie }] }`, só aceita `ensaio`, põe todas as linhas ou nenhuma e recusa pedido que já está na fila.
+- Entrada pela Mônica (MONAREPETE, no mesmo n8n): subfluxo `t1IxpTD663kHCK9f`, publicado em 26/12 para o teste no número do Ricardo. Recebe o payload `{ pedido, modo, formulas: [{ requisicao, serie, editaveis: { quantidade, potes } }] }`. Só `editaveis` muda a fórmula; cliente, doses, forma e Q.S.P. são lidos no banco e qualquer outro campo recusa o pedido inteiro. Só aceita `ensaio`, põe todas as linhas ou nenhuma e recusa pedido que já está na fila.
 - Clientes liberados: lista no nó `Decidir` e no `config.txt`. Em teste, só o cadastro do Ricardo.
 - Chave: credencial Header Auth do n8n chamada `ALMA - Robo da fila`, cabeçalho `X-Alma-Fila`. No servidor, `.\fila.ps1 -GuardarChave` guarda cifrada para o usuário do Windows. O `fila_url` do `config.txt` é o endereço de produção do webhook.
 - O telefone fica na tabela só enquanto o pedido está na fila; sai quando ele termina.

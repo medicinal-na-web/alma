@@ -13,7 +13,7 @@ x = T('sachê de minoxidil', 'repete_ativo', tudo); assert.equal(x.r.tipo_usado,
 x = T('era em strips, minoxidil', 'repete_ativo', tudo); assert.deepEqual(x.ids, [100003, 100004]);
 x = T('minoxidil com biotina', 'repete_ativo', tudo); assert.deepEqual(x.ids, [100003]);
 x = T('minoxidil 90 cápsulas', 'repete_ativo', tudo); assert.deepEqual(x.ids, [100001]);
-x = T('minoxidil 30 cápsulas', 'repete_ativo', tudo); assert.equal(x.r.motivo, 'quer_outra_quantidade');
+x = T('minoxidil 30 cápsulas', 'repete_ativo', tudo); assert.equal(x.r.etapa_depois, 'repete_escolhe'); assert.equal(x.r.candidatos[0].quantidade, 30); // varias: escolhe primeiro
 x = T('repetir minoxidil sem a biotina', 'inicio', tudo); assert.equal(x.r.motivo, 'quer_mudar_formula');
 x = T('repetir minoxidil para 60 dias', 'inicio', tudo); assert.equal(x.r.motivo, 'quer_mudar_formula');
 x = T('estou sem o pote', 'repete_pergunta', []); assert.equal(x.e.acao, 'perguntar_ativo');
@@ -34,7 +34,36 @@ x = T('era um creme', 'repete_ativo', [...SEM, ...LOC]); assert.deepEqual(x.ids,
 x = T('100020-0', 'repete_pergunta', SEM); assert.equal(x.r.motivo, 'formula_sem_composicao');
 x = T('era um creme', 'repete_ativo', F(100021, '0', '4', 500, 'ML', ['BASE SHAMPOO'])); assert.match(x.r.resposta, /Base Shampoo/);
 x = T('whey em sachê', 'repete_ativo', F(100022, '0', '5', 1, 'KG', ['WHEY PROTEIN'])); assert.equal(x.e.acao, 'busca_ativo'); assert.equal(x.r.tipo_usado, false);
-for (const m of ['sim, mas quero 30 sachês', 'sim, 2 potes', 'isso, para 60 dias', 'essa, só que mais forte']) { x = T(m, 'repete_confirma', []); assert.equal(x.r.motivo, 'quer_mudar_formula', m); }
+for (const m of ['isso, para 60 dias', 'essa, só que mais forte', 'sim, 60 cápsulas e mais forte', 'quero 60 cápsulas sem a biotina', 'sim, 60 cápsulas de 500 mg', 'o dobro de cápsulas', 'sim, 60 ou 90 cápsulas', 'sim, 900 cápsulas', 'não, a de 30 cápsulas']) { x = T(m, 'repete_confirma', []); assert.equal(x.r.motivo, 'quer_mudar_formula', m); }
 x = T('sim, essa mesma', 'repete_confirma', []); assert.equal(x.e.acao, 'pronto_para_fila');
 x = T('a 2 mesmo', 'repete_escolhe', []); assert.notEqual(x.r.motivo, 'quer_mudar_formula');
+// Regra de 26/12 18h23: quantidade e potes vao ao robo. Conversa inteira: pede, ve a formula mudada, confirma, payload.
+const CX = F(100030, '0', '1', 120, 'CAP', ['RHODIOLA'], '2026-10-01', { QTCONT: 1, QTFOR: 1 }), C3 = F(100031, '0', '1', 120, 'CAP', ['RHODIOLA'], '2026-10-01', { QTCONT: 3, QTFOR: 1 }), UN = F(100032, '0', '5', 1, 'UN', ['VIT D'], '2026-10-01', { QTCONT: 90, QTFOR: 1 }), CR = F(100033, '0', '2', 30, 'G', ['UREIA'], '2026-10-01', { QTCONT: 30, QTFOR: 1 }), SA = F(100034, '0', '15', 30, 'ENV', ['MAGNESIO'], '2026-10-01', { QTCONT: 1, QTFOR: 1 });
+const P = (texto, etapa, linhas, candidatos) => { const e = roda('entende.js', [{ cenario: 'x', pedido: '123456', telefone: '4544', etapa, texto_cliente: texto, candidatos }], {})[0].json; const r = roda('resposta.js', [], { 'Busca no ERP (so leitura)': linhas.map(l => ({ CEN: 'x', ...l })), 'Entende a mensagem': [e] })[0].json; return r; };
+const cand = (l, k = {}) => [{ requisicao: l[0].NRRQU, serie: '0', ...k }];
+const ed = r => [r.fila[0].editaveis.quantidade, r.fila[0].editaveis.potes];
+const conversa = (texto, l) => { const a = P(texto, 'repete_confirma', l, cand(l)); assert.equal(a.etapa_depois, 'repete_confirma', texto + ' ' + a.motivo); assert.equal(a.fila.length, 0); const b = P('sim', 'repete_confirma', l, a.candidatos); assert.equal(b.fila.length, 1, texto); return [a.resposta, ...ed(b)]; };
+let c = conversa('sim, mas quero 60 cápsulas', CX); assert.match(c[0], /60 cápsulas.*120/); assert.deepEqual(c.slice(1), [60, '']);
+c = conversa('sim, 2 potes', CX); assert.match(c[0], /2 potes/); assert.deepEqual(c.slice(1), ['', 2]);
+c = conversa('isso, quero 2 potes de 90 cápsulas', CX); assert.deepEqual(c.slice(1), [90, 2]);
+c = conversa('pode aumentar para 180 cápsulas em vez de 120', CX); assert.deepEqual(c.slice(1), [180, '']);
+c = conversa('sim, mas quero 60 cápsulas', C3); assert.match(c[0], /60 doses de 3 cápsulas \(180 cápsulas\) em vez de 120 doses de 3/); assert.deepEqual(c.slice(1), [60, '']);
+c = conversa('quero 360 cápsulas', C3); assert.deepEqual(c.slice(1), ['', '']); // 120 x 3 = 360: ja e a mesma
+c = conversa('não, quero 60 cápsulas', UN); assert.match(c[0], /60 unidades/); assert.deepEqual(c.slice(1), [60, '']);
+c = conversa('sim, 60 sachês', SA); assert.deepEqual(c.slice(1), [60, '']);
+c = conversa('sim, dois potes', CR); assert.deepEqual(c.slice(1), ['', 2]);
+assert.equal(P('sim, 30 sachês', 'repete_confirma', CX, cand(CX)).motivo, 'quer_outro_formato');
+assert.equal(P('sim, 60 ml', 'repete_confirma', CR, cand(CR)).motivo, 'quer_mudar_formula');
+x = P('sim', 'repete_confirma', CX, cand(CX)); assert.deepEqual(ed(x), ['', '']); // sem mudanca, nada editado
+// ja no pedido
+x = P('quero repetir a rhodiola com 60 cápsulas', 'inicio', CX); assert.equal(x.etapa_depois, 'repete_confirma'); assert.match(x.resposta, /60 cápsulas em vez de 120/); assert.deepEqual(ed(P('sim', 'repete_confirma', CX, x.candidatos)), [60, '']);
+x = P('quero 2 potes da rhodiola', 'inicio', CX); assert.match(x.resposta, /2 potes em vez de 1/);
+x = P('rhodiola 120 cápsulas', 'repete_ativo', CX); assert.doesNotMatch(x.resposta, /em vez/); assert.deepEqual(ed(P('sim', 'repete_confirma', CX, x.candidatos)), ['', '']);
+x = P('repetir a ureia 100 g', 'inicio', CR); assert.equal(x.motivo, 'quer_outra_quantidade');
+x = P('repetir rhodiola mudando a quantidade para 60 cápsulas', 'inicio', CX); assert.match(x.resposta, /60 cápsulas em vez de 120/);
+// da lista
+x = P('a 2, com 60 cápsulas', 'repete_escolhe', CX, [cand(SA)[0], cand(CX)[0]]); assert.equal(x.etapa_depois, 'repete_confirma', x.motivo); assert.equal(x.candidatos[0].quantidade, 60); assert.equal(x.candidatos[0].requisicao, 100030);
+x = P('a 2', 'repete_escolhe', CX, [cand(SA)[0], cand(CX, { quantidade: 60 })[0]]); assert.equal(x.etapa_depois, 'repete_confirma'); assert.equal(x.fila.length, 0);
+x = P('as duas, 2 potes de cada', 'repete_escolhe', [...CX, ...SA], [cand(SA)[0], cand(CX)[0]]); assert.equal(x.etapa_depois, 'transferir_vendedor_ultimo_pedido');
+x = P('a 1 e a 2', 'repete_escolhe', [...CX, ...SA], [cand(SA)[0], cand(CX)[0]]); assert.equal(x.fila.length, 2);
 console.log('ok');

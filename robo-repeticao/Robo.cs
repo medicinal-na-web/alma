@@ -18,14 +18,17 @@ public class Pedido
 {
     public string NumeroPedido, Requisicao, Serie, Cliente, ClientePedido, ItensControlados, ItensSemCadastro;
     public string Qsp = ""; // S ou N, como esta na requisicao original. A tela pergunta uma vez por formula
-    public string Capsulas = ""; // vazio = mesma quantidade da requisicao
+    public string Capsulas = ""; // vazio = mesma quantidade da requisicao. Vale para capsulas, comprimidos, saches e unidades
+    public string Potes = ""; // vazio = mesmo numero de potes da requisicao
+    public string Original = ""; // UNIDADE/VOLUME/CONTEM/POTES da requisicao, lido no banco (ex.: CAP/120/3/1). Obrigatorio para mudar
+    public bool Muda { get { return !string.IsNullOrEmpty(Capsulas) || !string.IsNullOrEmpty(Potes); } }
 }
 
 public class Config
 {
     public string CodigoFuncionario = "";
     public string ClientesLiberados = "";
-    public string CapsulasPermitidas = ""; // vazio = nao muda quantidade
+    public string CapsulasPermitidas = ""; // vazio = nao muda quantidade nem potes; "qualquer" = de 1 a 999; ou uma lista: 30,60,90
     public int EsperaTelaSegundos = 40;
     public int PausaMs = 700;
     public string PastaRegistro = ".";
@@ -69,6 +72,7 @@ public class Robo
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool liga);
     [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
@@ -259,18 +263,90 @@ public class Robo
         diz("Q.S.P. da formula igual ao original: " + tem);
     }
 
-    // Troca a quantidade na janela "Volume-Base" e devolve os campos da formula que mostravam a quantidade antiga.
-    List<IntPtr> TrocaCapsulas(Janela j, string capsulas)
+    // ---------- mudar a quantidade e os potes ----------
+    // Em capsula, comprimido e sache a quantidade e o campo "Volume", e "Contem" e quantas capsulas ha em cada dose:
+    // mexer nele mudaria a dose. So quando a unidade e UN (volume 1) a quantidade e o "Contem" (conferido no banco em 26/12).
+    static bool PeloVolume(string[] o) { return o[0] != "UN" || o[2] == "0"; }
+
+    static string[] LeOriginal(Pedido p)
+    {
+        var o = (p.Original ?? "").Trim().Split('/');
+        if (o.Length != 4 || !Regex.IsMatch(o[0], "^[A-Z]{1,4}$") || !Regex.IsMatch(o[1], @"^\d{1,4}(\.\d+)?$") || !Regex.IsMatch(o[2], @"^\d{1,4}(\.\d+)?$") || !Regex.IsMatch(o[3], @"^[1-9]\d?$")
+            || (!string.IsNullOrEmpty(p.Capsulas) && (!Regex.IsMatch(o[0], "^(CAP|CP|ENV|UN)$") || (o[0] == "UN" && o[2] != "0" && o[1] != "1")))) // em g e ml so os potes
+            throw new ParadaException("Nao sei mudar a quantidade ou os potes desta formula (original " + (p.Original == "" ? "vazio" : p.Original) + "). Vai para o vendedor.");
+        return o;
+    }
+
+    // Volume, Contem e Qtd. Potes. Os nomes ao lado sao desenhados e o Windows nao le; as caixas de marcar da mesma linha sim:
+    // "Lib.Prolongada" fica na linha de Qtd. Potes e "Blister" na linha de Contem. O Volume fica a mesma distancia, para cima.
+    static Controle[] CamposDaFormula(Janela orc)
+    {
+        int potesY = 0, contemY = 0, achei = 0;
+        foreach (var c in Controles(orc.H))
+        {
+            string t = Limpa(c.Texto).Replace(" ", "");
+            if (t.StartsWith("lib.prolong")) { potesY = c.Y + c.A / 2; achei++; }
+            if (t == "blister") { contemY = c.Y + c.A / 2; achei++; }
+        }
+        if (achei != 2 || contemY - potesY < 20) throw new ParadaException("Nao achei as linhas de Qtd. Potes e Contem na formula.");
+        var campos = Campos(orc.H, false).FindAll(delegate(Controle c) { return Numero(c.Texto) >= 0 && Classe(GetParent(c.H)).IndexOf("combo", StringComparison.OrdinalIgnoreCase) < 0; });
+        var r = new Controle[3]; int[] ys = { potesY - (contemY - potesY), contemY, potesY };
+        for (int i = 0; i < 3; i++)
+        {
+            var linha = campos.FindAll(delegate(Controle c) { return Math.Abs(c.Y + c.A / 2 - ys[i]) <= 7; });
+            linha.Sort(delegate(Controle a, Controle b) { return a.X.CompareTo(b.X); });
+            if (linha.Count == 0) throw new ParadaException("Nao achei o campo " + new string[] { "Volume", "Contem", "Qtd. Potes" }[i] + " na formula.");
+            r[i] = linha[0];
+        }
+        return r;
+    }
+
+    // esperado = volume, contem, potes. Qualquer diferenca = nao sei o que a tela tem: parar.
+    void ConfereCampos(string[] esperado, string quando)
+    {
+        var f = CamposDaFormula(Ache(T_ORC)); var tem = new string[3]; bool igual = true;
+        for (int i = 0; i < 3; i++) { decimal n = Numero(Texto(f[i].H)); tem[i] = n.ToString("0.##", CultureInfo.InvariantCulture); if (n != Numero(esperado[i].Replace(".", ","))) igual = false; }
+        string lido = "volume " + tem[0] + ", contem " + tem[1] + ", potes " + tem[2];
+        if (!igual) throw new ParadaException("A formula mostra " + lido + " " + quando + ", e eu esperava volume " + esperado[0] + ", contem " + esperado[1] + ", potes " + esperado[2] + ".");
+        diz("Conferido " + quando + ": " + lido);
+    }
+
+    static string[] Esperado(Pedido p)
+    {
+        var o = LeOriginal(p); bool troca = !string.IsNullOrEmpty(p.Capsulas), v = PeloVolume(o);
+        return new string[] { troca && v ? p.Capsulas : o[1], troca && !v ? p.Capsulas : o[2], string.IsNullOrEmpty(p.Potes) ? o[3] : p.Potes };
+    }
+
+    // O sistema so aceita o numero ao sair do campo. Tab pela fila de mensagens: se abrir um aviso, o robo nao fica preso nele.
+    void EscreveESai(Janela orc, Controle campo, string valor)
+    {
+        Escreve(orc, campo, valor);
+        Postar(campo.H, 0x100, new IntPtr(9), new IntPtr(1)); // WM_KEYDOWN, VK_TAB
+        Thread.Sleep(cfg.PausaMs);
+        Espera(delegate { return Frente() != null; }, "a formula depois da mudanca");
+        var j = Frente();
+        if (j == null || !Casa(j.Titulo, T_ORC)) throw new ParadaException("Apareceu uma tela ao mudar a formula: " + Descreve(j));
+    }
+
+    // Na formula ja preenchida, antes do OK: confere que os campos sao os da requisicao e troca o volume e os potes.
+    void MudaFormula(Pedido p)
+    {
+        var o = LeOriginal(p); var novo = Esperado(p);
+        ConfereCampos(new string[] { o[1], o[2], o[3] }, "antes de mudar");
+        var orc = Ache(T_ORC); var f = CamposDaFormula(orc);
+        if (Numero(novo[0]) != Numero(o[1])) { EscreveESai(orc, f[0], novo[0]); diz("Quantidade: de " + o[1] + " para " + novo[0]); }
+        if (Numero(novo[2]) != Numero(o[3])) { EscreveESai(orc, f[2], novo[2]); diz("Potes: de " + o[3] + " para " + novo[2]); }
+        // Em UN a quantidade so muda depois, na janela Volume-Base.
+        ConfereCampos(new string[] { novo[0], o[2], novo[2] }, "depois de mudar");
+    }
+
+    // Unidades: a quantidade e trocada na janela "Volume-Base".
+    void TrocaContem(Janela j, string antes, string novo)
     {
         var campos = Campos(j.H, true);
-        if (campos.Count != 1 || Numero(campos[0].Texto) <= 0) throw new ParadaException("Nao achei um campo unico com a quantidade em " + Descreve(j));
-        decimal antes = Numero(campos[0].Texto);
-        var iguais = new List<IntPtr>();
-        foreach (var c in Campos(Ache(T_ORC).H, false)) if (Numero(c.Texto) == antes) iguais.Add(c.H);
-        if (iguais.Count == 0) throw new ParadaException("A quantidade " + antes + " nao aparece na formula.");
-        Escreve(j, campos[0], capsulas);
-        diz("Quantidade: de " + (int)antes + " para " + capsulas);
-        return iguais;
+        if (campos.Count != 1 || Numero(campos[0].Texto) != Numero(antes)) throw new ParadaException("Nao achei a quantidade " + antes + " em " + Descreve(j));
+        Escreve(j, campos[0], novo);
+        diz("Quantidade: de " + antes + " para " + novo);
     }
 
     // Os campos de cima para baixo; devolve a primeira linha com pelo menos n campos lado a lado.
@@ -307,11 +383,18 @@ public class Robo
             throw new ParadaException("Cliente fora da lista liberada para teste (clientes_liberados).");
         if (p.Qsp != "S" && p.Qsp != "N") throw new ParadaException("Nao sei como o Q.S.P. esta na requisicao " + p.Requisicao + "-" + p.Serie + " (coluna qsp da fila). Vai para o vendedor.");
         if (!Regex.IsMatch(c.CodigoFuncionario, @"^\d+$")) throw new ParadaException("Falta o codigo_funcionario na configuracao.");
-        if (!string.IsNullOrEmpty(p.Capsulas))
+        if (p.Muda)
         {
-            if (!Regex.IsMatch(p.Capsulas, @"^[1-9]\d{0,2}$")) throw new ParadaException("Quantidade de capsulas invalida na fila: " + p.Capsulas);
-            if (Array.IndexOf((c.CapsulasPermitidas ?? "").Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries), p.Capsulas) < 0)
-                throw new ParadaException("A quantidade " + p.Capsulas + " nao esta em capsulas_permitidas. Vai para o vendedor.");
+            string pode = (c.CapsulasPermitidas ?? "").Trim().ToLowerInvariant();
+            if (pode == "") throw new ParadaException("Mudar quantidade ou potes nao esta liberado em capsulas_permitidas. Vai para o vendedor.");
+            if (!string.IsNullOrEmpty(p.Capsulas))
+            {
+                if (!Regex.IsMatch(p.Capsulas, @"^[1-9]\d{0,2}$")) throw new ParadaException("Quantidade invalida na fila: " + p.Capsulas);
+                if (pode != "qualquer" && Array.IndexOf(pode.Split(new char[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries), p.Capsulas) < 0)
+                    throw new ParadaException("A quantidade " + p.Capsulas + " nao esta em capsulas_permitidas. Vai para o vendedor.");
+            }
+            if (!string.IsNullOrEmpty(p.Potes) && !Regex.IsMatch(p.Potes, @"^[1-9]\d?$")) throw new ParadaException("Numero de potes invalido na fila: " + p.Potes);
+            LeOriginal(p);
         }
         // GRAVANDO sem GRAVADO depois = parou no meio: tambem nao repete, uma pessoa confere.
         if (gravar && File.Exists(registro)) // o ensaio nao grava, entao pode repetir
@@ -395,8 +478,9 @@ public class Robo
             var moby = AbreNovaFormula(p);
             EscolheRequisicao(p);
             ConfereFormula(p);
+            if (p.Muda) MudaFormula(p);
 
-            bool passouFuncionario = false; List<IntPtr> quantidade = null; bool trocar = !string.IsNullOrEmpty(p.Capsulas); var vezes = new Dictionary<string, int>();
+            bool passouFuncionario = false; var vezes = new Dictionary<string, int>();
             Clica(Ache(T_ORC), "OK");
             string anterior = "", ultima = ""; bool capacidade = false;
             var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
@@ -431,9 +515,8 @@ public class Robo
                         if (!c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("dados corretos") < 0)
                             throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
                     ConfereQsp(p);
-                    // Trocou a quantidade: a formula tem de mostrar a nova antes de qualquer Sim.
-                    if (trocar && (quantidade == null || !quantidade.Exists(delegate(IntPtr h) { return Numero(Texto(h)) == Numero(p.Capsulas); })))
-                        throw new ParadaException("Pedi " + p.Capsulas + " capsulas e a formula nao mostra essa quantidade.");
+                    // Mudou algo: a formula tem de mostrar o que foi pedido, e so isso, antes de qualquer Sim.
+                    if (p.Muda) ConfereCampos(Esperado(p), "antes de Dados corretos");
                     if (!gravar)
                     {
                         Clica(j, "Nao");
@@ -489,14 +572,14 @@ public class Robo
                     int n; vezes.TryGetValue(regra.Nome, out n); vezes[regra.Nome] = n + 1;
                     if (n + 1 > regra.Maximo) throw new ParadaException("A tela \"" + regra.Nome + "\" apareceu vezes demais.");
                     // Mesmo titulo, mas com OK e Cancelar: "DOSAGEM ULTRAPASSADA!" (visto em 25/12). Regra do Ricardo, 25/12: aceitar quando a
-                    // repeticao e igual a original. O robo nunca altera dose; se a quantidade de capsulas mudou, vai para uma pessoa.
+                    // repeticao e igual a original. O robo nunca altera dose; se a quantidade ou os potes mudaram, vai para uma pessoa.
                     bool dosagem = false;
                     if (regra.Nome == "Aviso do componente" && Botoes(j.H, "Fechar").Count == 0)
                     {
                         var t = new List<string>();
                         foreach (var c in Controles(j.H)) if (!c.EhBotao && Regex.IsMatch(c.Texto, @"dosagem.*m.xima", RegexOptions.IgnoreCase)) t.Add(Regex.Replace(c.Texto, @"\s+", " ").Trim());
                         if (t.Count == 0 || Botoes(j.H, "OK").Count != 1 || Botoes(j.H, "Cancelar").Count != 1) throw new ParadaException("Aviso que eu nao conheco: " + Descreve(j));
-                        if (trocar) throw new ParadaException("Dosagem ultrapassada em formula com a quantidade alterada. Vai para uma pessoa. " + t[0]);
+                        if (p.Muda) throw new ParadaException("Dosagem ultrapassada em formula com a quantidade alterada. Vai para uma pessoa. " + t[0]);
                         dosagem = true; avisos.Add("DOSAGEM ACEITA (repeticao igual): " + t[0]);
                         diz("Dosagem ultrapassada, aceita por ser repeticao igual: " + t[0]);
                     }
@@ -516,7 +599,11 @@ public class Robo
                         if (n > 0) throw new ParadaException("A tela perguntou o Q.S.P. mais de uma vez.");
                         botao = "Sim";
                     }
-                    if (trocar && regra.Nome == "Quanto contem") { quantidade = TrocaCapsulas(j, p.Capsulas); agora = Assinatura(j); }
+                    if (p.Muda && regra.Nome == "Quanto contem")
+                    {
+                        var o = LeOriginal(p); var novo = Esperado(p);
+                        if (Numero(novo[1]) != Numero(o[2])) { TrocaContem(j, o[2], novo[1]); agora = Assinatura(j); }
+                    }
                     diz(regra.Nome + ": " + botao); ultima = regra.Nome;
                     Clica(j, botao);
                 }

@@ -42,9 +42,9 @@ foreach ($f in $linhas) {
     $p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
     $p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
     if ($f.PSObject.Properties['qsp']) { $p.Qsp = "$($f.qsp)".Trim().ToUpper() }
-    if ($f.PSObject.Properties['capsulas']) { $p.Capsulas = $f.capsulas }
+    foreach ($c in 'Capsulas', 'Potes', 'Original') { if ($f.PSObject.Properties[$c]) { $p.$c = "$($f.$c)".Trim() } }
     $formulas.Add($p)
-    Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), Q.S.P.: $($p.Qsp), modo: $Modo"
+    Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), potes: $(if ($p.Potes) { $p.Potes } else { 'iguais' }), Q.S.P.: $($p.Qsp), modo: $Modo"
 }
 if ($Modo -eq 'gravar' -and !$PeloCiclo) {
     $r = Read-Host "Isto GRAVA $($formulas.Count) orcamento(s) no Formula Certa. Digite GRAVAR para seguir"

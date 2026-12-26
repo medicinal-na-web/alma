@@ -12,7 +12,7 @@ if (b.acao === 'pegar') {
   if (!prontas.length) return nada('Fila vazia.');
   const doPedido = prontas.filter(l => t(l.pedido) === t(prontas[0].pedido));
   const resposta = { tem: true, pedido: t(doPedido[0].pedido), modo: t(doPedido[0].modo), telefone: t(doPedido[0].telefone),
-    formulas: doPedido.map(l => ({ requisicao: t(l.requisicao), serie: t(l.serie), cliente: t(l.cliente), capsulas: t(l.capsulas), qsp: t(l.qsp) })) };
+    formulas: doPedido.map(l => ({ requisicao: t(l.requisicao), serie: t(l.serie), cliente: t(l.cliente), capsulas: t(l.capsulas), potes: t(l.potes), original: t(l.original), qsp: t(l.qsp) })) };
   if (doPedido.some(l => t(l.modo) !== resposta.modo)) return nada('O pedido ' + resposta.pedido + ' tem modos diferentes. Confira.');
   return doPedido.map(l => ({ json: { atualizar: true, id: l.id, status: 'PEGO', motivo: '', orcamento: t(l.orcamento), telefone: t(l.telefone), resposta } }));
 }
