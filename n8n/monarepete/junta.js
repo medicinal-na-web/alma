@@ -1,0 +1,21 @@
+// TESTE do Ricardo (26/12): so o numero de teste dele, na linha 2303, no pedido 10718046 (cliente 53).
+// Junta as mensagens novas dele (25 s sem escrever) e manda ao motor com a etapa guardada na tabela "ALMA monarepete conversas".
+// O static data nao ficou guardado entre execucoes neste n8n (26/12 10h45: a mesma pergunta saiu 5 vezes).
+const LIGADO = true;
+const INICIO = '2026-12-26T13:44:00Z'; // so mensagens depois disto
+const rows = $('Mensagens do teste').all().map(i => i.json).filter(r => r && r.em);
+if (!LIGADO || !rows.length) return [];
+const ultima = $input.all().map(i => i.json).filter(l => l && l.id && l.conversa_id === 'ciclo-4544-b').sort((a, b) => b.id - a.id)[0];
+let est = {}; if (ultima) est = JSON.parse(ultima.candidatos_depois); // ilegivel = erro e para, nunca recomeca sozinho
+const novas = rows.filter(r => new Date(r.em) > new Date(est.ultimo || INICIO));
+if (!novas.length || !novas.every(r => r.assentou === true)) return []; // nada novo, ou ainda escrevendo
+let texto = novas.map(r => String(r.texto || '').trim()).filter(Boolean).join('\n');
+if (!texto) return [];
+let etapa = (ultima && ultima.etapa_depois) || 'inicio';
+if (etapa === 'fim') { if (/repet/i.test(texto)) etapa = 'inicio'; else return []; }
+// Mandou o numero junto com o pedido, ou corrigiu o numero: vale o ultimo.
+if (['inicio', 'repete_pergunta', 'repete_ativo'].includes(etapa)) {
+  const nums = texto.match(/(?<!\d)\d{5,7}\s*[-\/. ]\s*\d{1,2}(?!\d)/g) || [];
+  if (nums.length) { nums.slice(0, -1).forEach(n => { texto = texto.replace(n, ' '); }); if (etapa === 'inicio') etapa = 'repete_pergunta'; }
+}
+return [{ json: { cenario: 't1', pedido: '10718046', telefone: '554484014544', de: String(novas[0].de).replace(/\D/g, ''), etapa, texto_cliente: texto.slice(0, 500), candidatos: est.candidatos || [], ultimo: novas[novas.length - 1].em, vendedor_ultimo_pedido: 'a nossa equipe' } }];
