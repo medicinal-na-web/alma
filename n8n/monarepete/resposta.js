@@ -46,8 +46,11 @@ function mudanca(f, e) {
 const mudada = (f, m) => ({ ...f, retirada: null, volume: m.quantidade && !(uni(f) === 'UN' && f.contem > 0) ? m.quantidade : f.volume, contem: m.quantidade && uni(f) === 'UN' && f.contem > 0 ? m.quantidade : f.contem, potes: m.potes || f.potes });
 const oQueMuda = (f, m) => [m.quantidade ? `${medida(mudada(f, m))} em vez de ${emDoses(f) ? medida(f) : quanto(f)}` : '', m.potes ? `${m.potes} ${m.potes === 1 ? 'pote' : 'potes'} em vez de ${f.potes}` : ''].filter(Boolean).join(' e ');
 
+// O Formula Certa refaz as capsulas por dose no orcamento novo (3 viraram 2 em 26/12): nao prometer o numero.
+const aviso = f => emDoses(f) ? ' No orçamento novo, o número de cápsulas em cada dose pode variar, mas a dose é a mesma.' : '';
+
 const T = {
-  mudou: [(f, m) => `Fica assim: ${descreve(mudada(f, m))}. Ou seja, ${oQueMuda(f, m)}, com os mesmos ativos e as mesmas doses. Posso preparar desse jeito?`, (f, m) => `Então fica com ${oQueMuda(f, m)}: ${descreve(mudada(f, m))}. Os ativos e as doses continuam iguais. Confirma pra mim?`],
+  mudou: [(f, m) => `Fica assim: ${descreve(mudada(f, m))}. Ou seja, ${oQueMuda(f, m)}, com os mesmos ativos e as mesmas doses.${aviso(f)} Posso preparar desse jeito?`, (f, m) => `Então fica com ${oQueMuda(f, m)}: ${descreve(mudada(f, m))}. Os ativos e as doses continuam iguais.${aviso(f)} Confirma pra mim?`],
   pergunta: [
     'Claro! Qual fórmula você quer repetir? Se tiver a embalagem aí, me passa o número que vem no rótulo, algo como 123456-0.',
     'Com certeza! Me conta qual fórmula você quer repetir. Se estiver com o pote aí, o número do rótulo (tipo 123456-0) já me ajuda a achar rapidinho.',
@@ -58,7 +61,7 @@ const T = {
     'Tudo bem! Lembra de algum ativo que tinha nela? Se souber se era cápsula, sachê ou creme, também me ajuda a encontrar.',
     'Sem problema 😊 Me diz o nome de algum componente e se era cápsula, creme ou sachê, e eu procuro pra você.'
   ],
-  achou: [f => `Achei! ${descreve(f)}. É essa, do mesmo jeito?`, f => `Encontrei aqui: ${descreve(f)}. É essa que você quer repetir, igualzinha?`, f => `Achei a sua fórmula: ${descreve(f)}. Confirma que é essa, sem mudar nada?`],
+  achou: [f => `Achei! ${descreve(f)}.${aviso(f)} É essa, do mesmo jeito?`, f => `Encontrei aqui: ${descreve(f)}.${aviso(f)} É essa que você quer repetir, igualzinha?`, f => `Achei a sua fórmula: ${descreve(f)}.${aviso(f)} Confirma que é essa, sem mudar nada?`],
   // O tipo que o cliente disse nao apareceu: fala isso, nao apresenta como se fosse a certa.
   outroTipo: [(t, d) => `${t} eu não encontrei, mas achei esta: ${d}. Será que é ela que você quer repetir?`, (t, d) => `Olha, ${t.toLowerCase()} não apareceu aqui. Encontrei esta: ${d}. É essa que você quer?`],
   lista: [l => `Encontrei estas fórmulas suas:\n${l}\nQual delas você quer repetir? Pode ser mais de uma.`, l => `Achei mais de uma por aqui:\n${l}\nMe diz qual você quer repetir (pode ser mais de uma).`],

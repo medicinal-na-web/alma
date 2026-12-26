@@ -76,6 +76,8 @@ public class Robo
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] struct GUIINFO { public int Tamanho, Marcas; public IntPtr Ativa, Foco, Captura, Menu, Move, Cursor; public RECT R; }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint t, ref GUIINFO g);
 
     const uint WM_GETTEXT = 0x0D, WM_CHAR = 0x102, BM_CLICK = 0xF5, BM_GETCHECK = 0xF0, EM_SETSEL = 0xB1, WM_CLOSE = 0x10;
     const string T_MOBY = @"MobyPharma";
@@ -99,6 +101,7 @@ public class Robo
 
     readonly Config cfg; readonly Action<string> diz; readonly Func<string, bool> pergunta;
     readonly List<string> avisos = new List<string>();
+    readonly Dictionary<string, int> vezes = new Dictionary<string, int>(); bool passouFuncionario = false;
     string orcamento = "", preco = ""; IntPtr conferido = IntPtr.Zero;
 
     public Robo(Config c, Action<string> dizer, Func<string, bool> perguntar) { cfg = c; diz = dizer; pergunta = perguntar; }
@@ -302,10 +305,18 @@ public class Robo
     }
 
     // esperado = volume, contem, potes. Qualquer diferenca = nao sei o que a tela tem: parar.
-    void ConfereCampos(string[] esperado, string quando)
+    // recalcula: em capsula o proprio Formula Certa refaz as capsulas por dose no fim (3 viraram 2 no ensaio de 26/12, e tambem na
+    // repeticao igual gravada no mesmo dia; acontece em ~15% das repeticoes com varias capsulas por dose). A dose em mg nao muda: so anota.
+    void ConfereCampos(string[] esperado, string quando, bool recalcula)
     {
         var f = CamposDaFormula(Ache(T_ORC)); var tem = new string[3]; bool igual = true;
-        for (int i = 0; i < 3; i++) { decimal n = Numero(Texto(f[i].H)); tem[i] = n.ToString("0.##", CultureInfo.InvariantCulture); if (n != Numero(esperado[i].Replace(".", ","))) igual = false; }
+        for (int i = 0; i < 3; i++)
+        {
+            decimal n = Numero(Texto(f[i].H)); tem[i] = n.ToString("0.##", CultureInfo.InvariantCulture);
+            if (n == Numero(esperado[i].Replace(".", ","))) continue;
+            if (i == 1 && recalcula && n >= 1 && n <= 9 && n == Math.Floor(n)) avisos.Add("CAPSULAS POR DOSE recalculadas pelo sistema: de " + esperado[1] + " para " + tem[1]);
+            else igual = false;
+        }
         string lido = "volume " + tem[0] + ", contem " + tem[1] + ", potes " + tem[2];
         if (!igual) throw new ParadaException("A formula mostra " + lido + " " + quando + ", e eu esperava volume " + esperado[0] + ", contem " + esperado[1] + ", potes " + esperado[2] + ".");
         diz("Conferido " + quando + ": " + lido);
@@ -328,16 +339,63 @@ public class Robo
         if (j == null || !Casa(j.Titulo, T_ORC)) throw new ParadaException("Apareceu uma tela ao mudar a formula: " + Descreve(j));
     }
 
+    static bool TemFoco(Controle c)
+    {
+        uint pid; var g = new GUIINFO(); g.Tamanho = Marshal.SizeOf(typeof(GUIINFO));
+        return GetGUIThreadInfo(GetWindowThreadProcessId(c.H, out pid), ref g) && g.Foco == c.H;
+    }
+
+    void PreencheFuncionario(Janela j)
+    {
+        if (passouFuncionario) throw new ParadaException("Pediu o codigo do funcionario duas vezes.");
+        var linha = Linha(Campos(j.H, true), 2);
+        if (linha == null) throw new ParadaException("Nao achei o campo do codigo do funcionario.");
+        Escreve(j, linha[1], cfg.CodigoFuncionario);
+        passouFuncionario = true;
+        diz("Codigo do funcionario preenchido");
+    }
+
+    void Conta(Regra regra)
+    {
+        int n; vezes.TryGetValue(regra.Nome, out n); vezes[regra.Nome] = n + 1;
+        if (n + 1 > regra.Maximo) throw new ParadaException("A tela \"" + regra.Nome + "\" apareceu vezes demais.");
+    }
+
+    // Ao sair do campo do cliente o sistema abre "Cadastro de Clientes" e "Funcionario Recepcao" (na repeticao igual isso acontece no OK).
+    // O clique vai pela fila de mensagens: com SetFocus o robo ficava preso esperando essas telas fecharem (visto em 26/12).
+    void SaiDoCliente(Controle campo)
+    {
+        int cliques = 0; DateTime parada = DateTime.MinValue; string anterior = "";
+        Espera(delegate
+        {
+            var f = Frente();
+            if (f == null || Assinatura(f) == anterior) { parada = DateTime.MinValue; return false; }
+            if (Casa(f.Titulo, Regras[0].Titulo)) { Conta(Regras[0]); anterior = Assinatura(f); diz(Regras[0].Nome + ": " + Regras[0].Botao); Clica(f, Regras[0].Botao); parada = DateTime.MinValue; return false; }
+            if (Casa(f.Titulo, T_FUNC)) { PreencheFuncionario(f); anterior = Assinatura(f); Clica(f, "OK"); parada = DateTime.MinValue; return false; }
+            if (!Casa(f.Titulo, T_ORC)) throw new ParadaException("Tela que eu nao conheco: " + Descreve(f));
+            if (parada == DateTime.MinValue) parada = DateTime.Now;
+            if (cliques > 0 && (DateTime.Now - parada).TotalMilliseconds < 1500) return false; // as telas demoram um pouco para abrir
+            if (cliques > 0 && TemFoco(campo)) return true;
+            if (cliques == 3) throw new ParadaException("Nao consegui entrar no campo Volume.");
+            cliques++; parada = DateTime.Now;
+            SetForegroundWindow(f.H);
+            Postar(campo.H, 0x201, new IntPtr(1), new IntPtr(0x30003)); // WM_LBUTTONDOWN e WM_LBUTTONUP no canto do campo
+            Postar(campo.H, 0x202, IntPtr.Zero, new IntPtr(0x30003));
+            return false;
+        }, "o campo Volume da formula");
+    }
+
     // Na formula ja preenchida, antes do OK: confere que os campos sao os da requisicao e troca o volume e os potes.
     void MudaFormula(Pedido p)
     {
         var o = LeOriginal(p); var novo = Esperado(p);
-        ConfereCampos(new string[] { o[1], o[2], o[3] }, "antes de mudar");
+        ConfereCampos(new string[] { o[1], o[2], o[3] }, "antes de mudar", false);
+        if (Numero(novo[0]) != Numero(o[1]) || Numero(novo[2]) != Numero(o[3])) SaiDoCliente(CamposDaFormula(Ache(T_ORC))[0]);
         var orc = Ache(T_ORC); var f = CamposDaFormula(orc);
         if (Numero(novo[0]) != Numero(o[1])) { EscreveESai(orc, f[0], novo[0]); diz("Quantidade: de " + o[1] + " para " + novo[0]); }
         if (Numero(novo[2]) != Numero(o[3])) { EscreveESai(orc, f[2], novo[2]); diz("Potes: de " + o[3] + " para " + novo[2]); }
         // Em UN a quantidade so muda depois, na janela Volume-Base.
-        ConfereCampos(new string[] { novo[0], o[2], novo[2] }, "depois de mudar");
+        ConfereCampos(new string[] { novo[0], o[2], novo[2] }, "depois de mudar", false);
     }
 
     // Unidades: a quantidade e trocada na janela "Volume-Base".
@@ -471,7 +529,7 @@ public class Robo
 
     public bool Executa(Pedido p, bool gravar)
     {
-        var relogio = Stopwatch.StartNew(); bool podeTerGravado = false; orcamento = preco = ""; avisos.Clear();
+        var relogio = Stopwatch.StartNew(); bool podeTerGravado = false; orcamento = preco = ""; avisos.Clear(); vezes.Clear(); passouFuncionario = false;
         try
         {
             ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"), gravar);
@@ -480,9 +538,8 @@ public class Robo
             ConfereFormula(p);
             if (p.Muda) MudaFormula(p);
 
-            bool passouFuncionario = false; var vezes = new Dictionary<string, int>();
             Clica(Ache(T_ORC), "OK");
-            string anterior = "", ultima = ""; bool capacidade = false;
+            string anterior = "", ultima = ""; bool capacidade = false, segundoOk = false; var desdeOk = DateTime.Now;
             var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
             while (true)
             {
@@ -491,6 +548,14 @@ public class Robo
                 bool esperando = j == null || Casa(j.Titulo, T_ORC) || Casa(j.Titulo, T_MOBY) || Assinatura(j) == anterior;
                 if (esperando)
                 {
+                    // Formula alterada: o 1o OK so leva aos componentes, e o 2o segue para o Q.S.P. (visto em 26/12). Nada foi gravado ate aqui.
+                    if (j == null) desdeOk = DateTime.Now;
+                    if (p.Muda && !segundoOk && !podeTerGravado && ultima == "" && j != null && Casa(j.Titulo, T_ORC) && (DateTime.Now - desdeOk).TotalSeconds > 4)
+                    {
+                        segundoOk = true; diz("Segundo OK, depois da mudanca"); Clica(j, "OK");
+                        fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
+                        continue;
+                    }
                     if (DateTime.Now > fim) throw new ParadaException("A tela nao andou em " + cfg.EsperaTelaSegundos + " s. Na frente esta " + Descreve(j));
                     Thread.Sleep(200);
                     continue;
@@ -498,12 +563,7 @@ public class Robo
                 string agora = Assinatura(j);
                 if (Casa(j.Titulo, T_FUNC))
                 {
-                    if (passouFuncionario) throw new ParadaException("Pediu o codigo do funcionario duas vezes.");
-                    var linha = Linha(Campos(j.H, true), 2);
-                    if (linha == null) throw new ParadaException("Nao achei o campo do codigo do funcionario.");
-                    Escreve(j, linha[1], cfg.CodigoFuncionario);
-                    passouFuncionario = true;
-                    diz("Codigo do funcionario preenchido");
+                    PreencheFuncionario(j);
                     agora = Assinatura(j);
                     Clica(j, "OK");
                 }
@@ -516,7 +576,7 @@ public class Robo
                             throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
                     ConfereQsp(p);
                     // Mudou algo: a formula tem de mostrar o que foi pedido, e so isso, antes de qualquer Sim.
-                    if (p.Muda) ConfereCampos(Esperado(p), "antes de Dados corretos");
+                    if (p.Muda) ConfereCampos(Esperado(p), "antes de Dados corretos", LeOriginal(p)[0] == "CAP");
                     if (!gravar)
                     {
                         Clica(j, "Nao");
@@ -524,13 +584,15 @@ public class Robo
                         Clica(Ache(T_ORC), "Cancelar");
                         // "Dados nao gravados. Confirma cancelamento?" Sim = descartar. No sistema real o texto e desenhado e o
                         // Windows nao le (24/12): vale o titulo Atencao com so Sim e Nao, logo depois do nosso Cancelar, uma vez.
-                        bool descartou = false;
+                        bool descartou = false; int qsp = 0;
                         Espera(delegate
                         {
                             var f = Frente();
                             if (f == null) return false;
                             if (f.H == moby.H || (Casa(f.Titulo, T_ORC) && EmConsulta(f))) return true;
                             if (Casa(f.Titulo, T_ORC)) return false;
+                            // Com a formula alterada, o Cancelar sai dos componentes e o Q.S.P. e perguntado de novo (visto em 26/12).
+                            if (Casa(f.Titulo, "^Componente$") && !descartou && qsp++ < 2) { Clica(f, "Nao"); return false; }
                             if (EhPergunta(f, "confirma cancelamento"))
                             {
                                 if (!descartou) { descartou = true; Clica(f, "Sim"); }
@@ -569,8 +631,7 @@ public class Robo
                     foreach (var r in Regras) if (Casa(j.Titulo, r.Titulo)) regra = r;
                     if (regra == null) throw new ParadaException("Tela que eu nao conheco: " + Descreve(j));
                     if (regra.DepoisDeGravar != podeTerGravado) throw new ParadaException("Tela fora da ordem esperada: " + Descreve(j));
-                    int n; vezes.TryGetValue(regra.Nome, out n); vezes[regra.Nome] = n + 1;
-                    if (n + 1 > regra.Maximo) throw new ParadaException("A tela \"" + regra.Nome + "\" apareceu vezes demais.");
+                    Conta(regra); int n = vezes[regra.Nome] - 1;
                     // Mesmo titulo, mas com OK e Cancelar: "DOSAGEM ULTRAPASSADA!" (visto em 25/12). Regra do Ricardo, 25/12: aceitar quando a
                     // repeticao e igual a original. O robo nunca altera dose; se a quantidade ou os potes mudaram, vai para uma pessoa.
                     bool dosagem = false;

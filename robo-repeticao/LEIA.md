@@ -2,7 +2,7 @@
 
 Faz a parte repetitiva: com o pedido já aberto pelo CRM, clica em Nova Fórmula, informa a requisição, passa pelos avisos e para quando o orçamento está gravado. **Não encaminha ao CRM e não envia nada ao cliente.** Não usa IA nem o mouse: aciona os botões pelo nome.
 
-**Situação em 24/12/2026:** gravou de verdade uma repetição igual no servidor 208, no pedido de teste do próprio Ricardo (orçamento 246253, 17 segundos). A mudança da quantidade de cápsulas passou no ensaio real (de 90 para 60, sem gravar); gravar com quantidade nova ainda não foi feito. Não está em uso.
+**Situação em 24/12/2026:** gravou de verdade uma repetição igual no servidor 208, no pedido de teste do próprio Ricardo (orçamento 246253, 17 segundos). A mudança de quantidade e de potes passou no ensaio real em 26/12 (três fórmulas, sem gravar); gravar com quantidade nova ainda não foi feito. Não está em uso.
 
 ## Onde roda
 
@@ -33,6 +33,13 @@ Três colunas da `fila.csv`: `capsulas` e `potes` (vazias = igual à requisiçã
 - Gramas e ml: só o número de potes muda. Quantidade diferente vai ao vendedor.
 
 O robô só escreve se a tela mostrar exatamente o `original`. Antes de "Dados corretos?" confere de novo os três campos. Aviso de dosagem com quantidade ou potes mudados: para. `capsulas_permitidas` no `config.txt`: vazio = não muda nada, `qualquer` = 1 a 999, ou uma lista. Faltam os limites do farmacêutico.
+
+Visto no sistema real em 26/12, 19:18 a 19:35 (224449-4 com 60 doses e 2 potes; 224449-0 com 60 unidades e 2 potes; 909040-0 com 2 potes; tudo sem gravar):
+
+- "Cadastro de Clientes" e "Funcionário Recepção" abrem quando o cursor sai do campo do cliente. Na repetição igual isso só acontece no OK; na alterada, logo ao entrar no Volume. O robô entra no campo por clique na fila de mensagens, porque com `SetFocus` ficava preso.
+- Com a fórmula alterada, o primeiro OK só leva aos componentes. O robô aperta um segundo OK, uma única vez, antes de qualquer gravação.
+- No Cancelar do ensaio, o Q.S.P. é perguntado de novo.
+- **O Fórmula Certa recalcula as cápsulas por dose** (o "Contém" foi de 3 para 2, sem mudar os mg). Acontece também na repetição igual: 246259 foi gravado com 2, e a original tinha 3. Nas repetições de 14 a 18/12, mudou em 16 de 507 fórmulas em cápsula com a mesma quantidade. O robô aceita só em `CAP`, de 1 a 9 inteiras, e anota no `registro.csv`. A Mônica avisa o cliente que esse número pode variar.
 
 ## Q.S.P. igual ao original
 
@@ -66,10 +73,10 @@ Se o Windows recusar o script, é o TI quem libera; não contornar.
 
 ## Falta confirmar no sistema de verdade
 
-- Mudança de cápsulas: se o campo Contém e o preço acompanham a quantidade digitada na janela Volume-Base.
+- O preço com quantidade ou potes alterados: só aparece depois de gravar.
 - O fechamento automático da janela Orçamentos no fim, incluído depois da gravação real.
 - Título do aviso "inclusão manual", que não apareceu no ensaio (o pedido não tinha receita anexada).
-- Gravar com a quantidade de cápsulas alterada (o ensaio parou, como previsto, em "Dados corretos?").
+- Gravar com a quantidade de cápsulas alterada ou os potes alterados (os ensaios param, como previsto, em "Dados corretos?").
 - Regra de item controlado: validar com o farmacêutico.
 - Se o contrato com a Fagron permite um robô nas telas.
 

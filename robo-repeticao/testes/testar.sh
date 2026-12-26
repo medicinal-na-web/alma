@@ -48,6 +48,13 @@ caso naoliberado capsula gravar 0 53 1 'nao esta liberado' 'req=|GRAVOU' '' '60,
 caso avisovolume avisovolume gravar 0 53 1 'Apareceu uma tela ao mudar' 'func=|GRAVOU' '' 60,-,CAP/120/3/1
 caso mexeucontem mexeucontem gravar 0 53 1 'depois de mudar, e eu esperava' 'func=|GRAVOU' '' 60,-,CAP/120/3/1
 caso semcaixas semcaixas gravar 0 53 1 'Nao achei as linhas' 'func=|GRAVOU' '' 60,-,CAP/120/3/1
+caso real real ensaio 0 53 0 'Segundo OK' 'PAREI|GRAVOU|OK 3' '' 60,2,CAP/120/3/1
+caso realigual real ensaio 0 53 0 'Codigo do funcionario' 'PAREI|GRAVOU|OK 2'
+caso realpotes real gravar 0 53 0 'volume=120,00 potes=2' 'PAREI|OK 3' '' -,2,G/120/3/1
+caso recalcula recalcula gravar 0 53 0 'CAPSULAS POR DOSE recalculadas pelo sistema: de 3 para 2' 'PAREI' '' 60,2,CAP/120/3/1
+caso contemestranho contemestranho gravar 0 53 1 'antes de Dados corretos, e eu esperava' 'GRAVOU' '' 60,2,CAP/120/3/1
+caso recalculag recalcula gravar 0 53 1 'antes de Dados corretos, e eu esperava' 'GRAVOU' '' -,2,G/120/3/1
+caso telanocampo telanocampo gravar 0 53 1 'nao conheco: "Aviso' 'func=|GRAVOU' '' 60,2,CAP/120/3/1
 caso qspsim normal gravar 0 53 0 'Componente=Sim' 'PAREI|Componente=N' '' - 0:S
 caso qspnao normal gravar 0 53 0 'Componente=N' 'PAREI|Componente=Sim' '' - 0:N
 caso qspdesconhecido normal gravar 0 53 1 'Nao sei como o Q.S.P.' 'req=|GRAVOU' '' - '0:?'

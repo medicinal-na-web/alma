@@ -2,7 +2,9 @@
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
 class Falso {
     static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem, volume, potes; static CheckBox cxQsp; static int vez = 0;
-    static bool Cap { get { return cen == "capsula" || cen == "avisovolume" || cen == "mexeucontem" || cen == "semcaixas"; } }
+    static bool Cap { get { return cen == "capsula" || cen == "avisovolume" || cen == "mexeucontem" || cen == "semcaixas" || cen == "real" || cen == "recalcula" || cen == "contemestranho" || cen == "telanocampo"; } }
+    static bool Real { get { return cen == "real" || cen == "recalcula" || cen == "contemestranho" || cen == "telanocampo"; } } // como na tela de 26/12: as telas abrem ao sair do cliente e a formula alterada pede 2 OK
+    static bool recebeu = false, alterou = false; static int oks = 0;
     static void Consulta() { bok.Enabled = bca.Enabled = false; } // no sistema real a janela Orcamentos fica aberta, em consulta
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
@@ -36,8 +38,10 @@ class Falso {
         if (cen == "mexeucontem") volume.Leave += delegate { contem.Text = "9,00"; };
         var rep = new ComboBox { Left = 100, Top = 40, Width = 80 }; rep.Items.AddRange(new object[] { "SIM", "NÃO" }); orc.Controls.Add(rep);
         cxQsp = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 140 }; orc.Controls.Add(cxQsp);
-        bok = B(orc, "&OK", 600, 5, delegate { orc.BeginInvoke((Action)Fluxo); });
-        bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (D("Atenção", cen == "outraatencao" ? "Excluir o pedido inteiro?" : "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
+        recebeu = alterou = false; oks = 0;
+        if (Real) { cli.Leave += delegate { if (!recebeu && cli.Text != "") Recebe(); }; volume.TextChanged += delegate { alterou = recebeu; }; potes.TextChanged += delegate { alterou = recebeu; }; }
+        bok = B(orc, "&OK", 600, 5, delegate { L("OK " + ++oks); if (!(alterou && oks == 1)) orc.BeginInvoke((Action)Fluxo); });
+        bca = B(orc, "&Cancelar", 600, 40, delegate { orc.BeginInvoke((Action)delegate { if (alterou) D("Componente", "", "&Sim", "&Não", "Cancelar"); if (D("Atenção", cen == "outraatencao" ? "Excluir o pedido inteiro?" : "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("orc=Cancelar"); Consulta(); } }); });
         orc.FormClosed += delegate { L("orc=Fechou"); };
         orc.Shown += delegate { orc.BeginInvoke((Action)delegate { Requisicao(cli, rep); }); };
         orc.ShowDialog();
@@ -51,12 +55,15 @@ class Falso {
             if (y == 75) r.CheckedChanged += delegate { if (r.Checked && fi == null) { fi = E(g, "0001", 200, 30, true); n = E(g, "", 270, 30, true); s = E(g, "0", 340, 30, true); n.MaxLength = 6; } }; }
         B(f, "&OK", 5, 220, delegate { L("req=" + n.Text + "-" + s.Text); f.Close(); }); B(f, "&Cancelar", 200, 220, null);
         f.ShowDialog();
-        System.Threading.Thread.Sleep(400); contem.Text = Cap ? "3,00" : "90,00"; volume.Text = Cap ? "120,00" : "1,00"; potes.Text = "1"; cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM";
+        System.Threading.Thread.Sleep(400); contem.Text = Cap ? "3,00" : "90,00"; volume.Text = Cap ? "120,00" : "1,00"; potes.Text = "1"; cli.Text = cen == "outrocliente" ? "77" : "53"; rep.Text = cen == "naorepetida" ? "NÃO" : "SIM"; if (Real) cli.Focus();
     }
-    static void Fluxo() {
+    static void Recebe() { recebeu = true;
+        if (cen == "telanocampo") D("Aviso", "Cliente bloqueado", "OK");
         D("Cadastro de Clientes", "cadastro", "&Atualizar", "&Cancelar");
         var f = J("Funcionário Recepção", 420, 200); E(f, "1", 5, 5, true); var c = E(f, "", 80, 5, true); E(f, "", 150, 5, false);
-        B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text);
+        B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text); }
+    static void Fluxo() {
+        if (!recebeu) Recebe();
         if (cen == "reaproveita") { // a mesma janela volta com outro texto
             var av = J("Atenção!", 420, 200); var tx = new TextBox { Multiline = true, ReadOnly = true, Width = 300, Height = 60 }; av.Controls.Add(tx);
             B(av, "&Fechar", 5, 100, delegate { av.Hide(); });
@@ -68,9 +75,10 @@ class Falso {
         if (cen == "travada") { System.Threading.Thread.Sleep(12000); return; }
         if (cen != "semqsp") cxQsp.Checked = D("Componente", "", "&Sim", "&Não", "Cancelar") == "Sim" && cen != "naomarcou";
         if (cen == "doisqsp") D("Componente", "", "&Sim", "&Não", "Cancelar");
-        var vb = J("Volume-Base 1,00 UN", 420, 200); var q = E(vb, contem.Text, 5, 5, true);
+        if (cen == "recalcula") contem.Text = "2,00"; if (cen == "contemestranho") contem.Text = "0,50";
+        if (!Real) { var vb = J("Volume-Base 1,00 UN", 420, 200); var q = E(vb, contem.Text, 5, 5, true);
         B(vb, "&Ok", 5, 80, delegate { if (cen != "naomudou") contem.Text = decimal.Parse(q.Text.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); vb.Close(); });
-        B(vb, "&Cancelar", 200, 80, null); vb.ShowDialog(); L("contem=" + contem.Text); L("volume=" + volume.Text + " potes=" + potes.Text);
+        B(vb, "&Cancelar", 200, 80, null); vb.ShowDialog(); } L("contem=" + contem.Text); L("volume=" + volume.Text + " potes=" + potes.Text);
         if (D("Confirmação", cen == "outraconfirmacao" ? "Excluir a fórmula?" : "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
         L("GRAVOU");
         D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
