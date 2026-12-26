@@ -6,3 +6,7 @@ espera_segundos = 40
 capsulas_permitidas =
 # Endereco da fila no n8n (fluxo ALMA - Fila de repeticao: atende o robo). A chave NAO vai aqui: .\fila.ps1 -GuardarChave
 fila_url =
+# Preco cheio de agora contra o da ultima compra, em %. Fora disso, ou com desconto acima do maximo, o cliente nao recebe e vai ao vendedor.
+preco_sobe = 15
+preco_cai = 20
+desconto_maximo = 40

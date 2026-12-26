@@ -41,6 +41,17 @@ Visto no sistema real em 26/12, 19:18 a 19:35 (224449-4 com 60 doses e 2 potes; 
 - No Cancelar do ensaio, o Q.S.P. é perguntado de novo.
 - **O Fórmula Certa recalcula as cápsulas por dose** (o "Contém" foi de 3 para 2, sem mudar os mg). Acontece também na repetição igual: 246259 foi gravado com 2, e a original tinha 3. Nas repetições de 14 a 18/12, mudou em 16 de 507 fórmulas em cápsula com a mesma quantidade. O robô aceita só em `CAP`, de 1 a 9 inteiras, e anota no `registro.csv`. A Mônica avisa o cliente que esse número pode variar.
 
+## Desconto e trava de preço
+
+Decisão do Ricardo (26/12, 19:39): repetir o desconto da última compra, com um limite. O limite de 40% é sugestão nossa, falta ele confirmar.
+
+- O nó `Decidir` da fila calcula `desconto` (% inteiro: VRDSC sobre PRCOBR da requisição original) e `precoantes` (preço cheio de antes, na proporção da nova quantidade e dos potes). O acréscimo antigo (VRTXA) não é repetido.
+- Desconto acima de `desconto_maximo`: nem começa, vai ao vendedor.
+- Na janela "Acréscimo e Desconto" o robô compara o preço cheio de agora com o de antes. Subiu mais que `preco_sobe` (15%), caiu mais que `preco_cai` (20%) ou não há preço de antes: grava sem desconto, anota `PRECO: ...` no `registro.csv` e **não envia**. O `ciclo.ps1` libera o CRM e termina com o código 4; a fila anota `PAROU` com o motivo e continua no próximo pedido.
+- Dentro da faixa: escreve o %, confere o preço final (tolerância de R$ 1,00) e segue.
+- Essa janela só aparece depois de "Dados corretos? Sim", com o orçamento já gravado. Por isso o ensaio não chega nela: até 26/12 só foi testada em telas de mentira. Falta uma gravação real, que precisa de autorização do Ricardo.
+- Medido em 6.070 repetições (18/11 a 18/12): 94% tinham desconto e cerca de 92% ficam em até 40%. O preço cheio cresce na proporção do número de potes (de 1 para 2 potes, 1,98 vez em 104 casos).
+
 ## Q.S.P. igual ao original
 
 A coluna `qsp` da `fila.csv` vem da consulta 1 e repete o que está na requisição original (S ou N), sem regra por espécie. Conferido no banco (requisições de 20/10 a 17/12/2026): espécies 2, 3 e 4 têm Sim em cerca de 98%, a 5 em 25% e a 1 em 7%. O Sim fica em um único componente, quase sempre o último, e no teste real a tela perguntou uma vez por fórmula. O robô para, sem gravar, se a coluna estiver vazia ou com `?`, se perguntar duas vezes ou se a caixa Q. S. P. da fórmula terminar diferente do original.
@@ -118,7 +129,7 @@ A próxima etapa só começa se a anterior terminou bem. Os orçamentos e o tota
 3. No servidor 208, o `fila.ps1` pede o próximo pedido ao fluxo `MQH0VTpnDY1kOyKc`, roda o `ciclo.ps1 -PelaFila` e devolve o resultado: `FEITO` ou `PAROU`.
 
 - `.\fila.ps1` só ensaia; `-Gravar` pode gravar; `-Gravar -Enviar` pode enviar, com uma confirmação no começo que vale para a sessão. Vale sempre o menor entre a linha da fila e a sessão. `-Uma` atende um pedido e termina. `PARAR.txt` ou Ctrl+C param.
-- Se um pedido para, a fila inteira para. Linha `PEGO` sem resultado bloqueia as próximas até uma pessoa conferir e corrigir o status na tabela.
+- Se um pedido para, a fila inteira para (menos na trava de preço, que só separa aquele pedido). Linha `PEGO` sem resultado bloqueia as próximas até uma pessoa conferir e corrigir o status na tabela.
 - Entrada pela Mônica (MONAREPETE, no mesmo n8n): subfluxo `t1IxpTD663kHCK9f`, publicado em 26/12 para o teste no número do Ricardo. Recebe o payload `{ pedido, modo, formulas: [{ requisicao, serie, editaveis: { quantidade, potes } }] }`. Só `editaveis` muda a fórmula; cliente, doses, forma e Q.S.P. são lidos no banco e qualquer outro campo recusa o pedido inteiro. Só aceita `ensaio`, põe todas as linhas ou nenhuma e recusa pedido que já está na fila.
 - Clientes liberados: lista no nó `Decidir` e no `config.txt`. Em teste, só o cadastro do Ricardo.
 - Chave: credencial Header Auth do n8n chamada `ALMA - Robo da fila`, cabeçalho `X-Alma-Fila`. No servidor, `.\fila.ps1 -GuardarChave` guarda cifrada para o usuário do Windows. O `fila_url` do `config.txt` é o endereço de produção do webhook.

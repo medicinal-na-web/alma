@@ -53,6 +53,12 @@ try {
     }
     $lista = @($feitos | ForEach-Object { $_.orcamento } | Sort-Object -Unique) -join ','
     if (@($lista -split ',').Count -ne $feitos.Count) { throw 'O registro tem o mesmo orcamento duas vezes.' }
+    # Preco fora da faixa, sem preco anterior ou desconto que nao entrou: fica gravado, a tela e liberada e o cliente nao recebe.
+    $preco = @($feitos | Where-Object { "$($_.detalhe)" -match 'PRECO: ' } | ForEach-Object { "$(Chave $_) $([regex]::Match($_.detalhe, 'PRECO: [^|]*').Value.Trim())" })
+    if ($Enviar -and $preco.Count) {
+        Etapa 'Voltar ao CRM e liberar, sem enviar' 'liberar.ps1' @($Pedido)
+        Write-Host "NAO ENVIEI. $($preco -join '; '). Orcamentos $lista gravados; o vendedor confere o preco." -ForegroundColor Yellow; exit 4
+    }
     $para = @($Pedido, '-Orcamentos', $lista, '-Total', $soma.ToString('N2', $pt), '-Telefone', $Telefone)
 
     if (!$Enviar -and $PelaFila) { # a tela de envio aberta travaria o proximo pedido da fila

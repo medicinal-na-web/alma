@@ -21,6 +21,8 @@ public class Pedido
     public string Capsulas = ""; // vazio = mesma quantidade da requisicao. Vale para capsulas, comprimidos, saches e unidades
     public string Potes = ""; // vazio = mesmo numero de potes da requisicao
     public string Original = ""; // UNIDADE/VOLUME/CONTEM/POTES da requisicao, lido no banco (ex.: CAP/120/3/1). Obrigatorio para mudar
+    public string Desconto = ""; // % inteiro da ultima compra (Ricardo, 26/12: repetir o desconto). Vazio ou 0 = sem desconto
+    public string PrecoAntes = ""; // preco cheio da ultima compra, ja proporcional a quantidade e aos potes. Ex.: 180.00
     public bool Muda { get { return !string.IsNullOrEmpty(Capsulas) || !string.IsNullOrEmpty(Potes); } }
 }
 
@@ -29,6 +31,7 @@ public class Config
     public string CodigoFuncionario = "";
     public string ClientesLiberados = "";
     public string CapsulasPermitidas = ""; // vazio = nao muda quantidade nem potes; "qualquer" = de 1 a 999; ou uma lista: 30,60,90
+    public int DescontoMaximo = 40, PrecoSobe = 15, PrecoCai = 20; // em %. Fora disso o orcamento fica gravado e nao e enviado
     public int EsperaTelaSegundos = 40;
     public int PausaMs = 700;
     public string PastaRegistro = ".";
@@ -407,6 +410,33 @@ public class Robo
         diz("Quantidade: de " + antes + " para " + novo);
     }
 
+    static decimal Reais(Controle c) { return Numero(Regex.Replace(Texto(c.H), @"[R$\s]", "")); }
+
+    // Janela "Acrescimo e Desconto": Preco Original | Acrescimo % e R$ | Desconto % e R$ | Preco Final. Aqui o orcamento ja esta gravado:
+    // se algo nao bate, segue sem desconto e deixa anotado PRECO, e o ciclo.ps1 nao envia ao cliente.
+    void Desconta(Janela j, Pedido p)
+    {
+        var c = Campos(j.H, false).FindAll(delegate(Controle k) { return Reais(k) >= 0; });
+        if (c.Count == 0) return; // sem preco legivel, o ciclo.ps1 ja nao envia
+        preco = Texto(c[c.Count - 1].H).Trim();
+        decimal cheio = Reais(c[0]), antes = p.PrecoAntes == "" ? 0 : decimal.Parse(p.PrecoAntes, CultureInfo.InvariantCulture); int d = p.Desconto == "" ? 0 : int.Parse(p.Desconto);
+        string valores = "antes R$ " + antes.ToString("0.00", CultureInfo.InvariantCulture) + ", agora R$ " + cheio.ToString("0.00", CultureInfo.InvariantCulture) + ", sem desconto";
+        if (antes <= 0) { Preco("nao tenho o preco da ultima compra"); return; }
+        if (cheio > antes * (100 + cfg.PrecoSobe) / 100 || cheio < antes * (100 - cfg.PrecoCai) / 100) { Preco("fora da faixa: " + valores); return; }
+        diz("Preco dentro da faixa: " + valores);
+        if (d == 0) return;
+        if (c.Count != 6 || Reais(c[1]) != 0 || Reais(c[2]) != 0 || Reais(c[3]) != 0 || Reais(c[4]) != 0 || Reais(c[5]) != cheio || !c[3].Habilitado) { Preco("a tela do desconto nao esta como eu esperava"); return; }
+        Escreve(j, c[3], d.ToString());
+        Postar(c[3].H, 0x100, new IntPtr(9), new IntPtr(1)); // Tab: o sistema so calcula ao sair do campo
+        Thread.Sleep(cfg.PausaMs);
+        decimal quero = cheio * (100 - d) / 100;
+        Espera(delegate { var f = Frente(); if (f != null && f.H != j.H) throw new ParadaException("Apareceu uma tela ao dar o desconto: " + Descreve(f)); return f != null && Math.Abs(Reais(c[5]) - quero) <= 1; }, "o preco com " + d + "% de desconto");
+        preco = Texto(c[5].H).Trim();
+        diz("Desconto da ultima compra: " + d + "%, preco final " + preco);
+    }
+
+    void Preco(string motivo) { avisos.Add("PRECO: " + motivo); diz("PRECO: " + motivo + ". Fica gravado e nao vai ao cliente."); }
+
     // Os campos de cima para baixo; devolve a primeira linha com pelo menos n campos lado a lado.
     static List<Controle> Linha(List<Controle> campos, int n)
     {
@@ -441,6 +471,8 @@ public class Robo
             throw new ParadaException("Cliente fora da lista liberada para teste (clientes_liberados).");
         if (p.Qsp != "S" && p.Qsp != "N") throw new ParadaException("Nao sei como o Q.S.P. esta na requisicao " + p.Requisicao + "-" + p.Serie + " (coluna qsp da fila). Vai para o vendedor.");
         if (!Regex.IsMatch(c.CodigoFuncionario, @"^\d+$")) throw new ParadaException("Falta o codigo_funcionario na configuracao.");
+        if (!Regex.IsMatch(p.Desconto ?? "", @"^\d{0,2}$") || (p.Desconto != "" && int.Parse(p.Desconto) > c.DescontoMaximo)) throw new ParadaException("Desconto da ultima compra acima do limite de " + c.DescontoMaximo + "%. Vai para o vendedor.");
+        if (!Regex.IsMatch(p.PrecoAntes ?? "", @"^(\d{1,6}(\.\d{1,2})?)?$")) throw new ParadaException("Preco anterior invalido na fila: " + p.PrecoAntes);
         if (p.Muda)
         {
             string pode = (c.CapsulasPermitidas ?? "").Trim().ToLowerInvariant();
@@ -649,9 +681,7 @@ public class Robo
                             if (!c.EhBotao && c.Texto.Trim().Length > 3) avisos.Add(c.Texto.Trim());
                     if (regra.Nome == "Acrescimo e desconto")
                     {
-                        var m = new List<string>();
-                        foreach (var c in Campos(j.H, false)) if (Regex.IsMatch(c.Texto, @"\d,\d\d")) m.Add(c.Texto.Trim());
-                        if (m.Count > 0) preco = m[m.Count - 1];
+                        Desconta(j, p); agora = Assinatura(j);
                     }
                     string botao = dosagem ? "OK" : regra.Botao;
                     if (regra.Nome == "Q.S.P.?" && p.Qsp == "S")

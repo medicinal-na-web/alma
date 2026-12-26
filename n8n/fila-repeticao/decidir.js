@@ -10,6 +10,16 @@ const t = v => String(v ?? '').trim();
 const original = a => { const o = [t(a.UNIVOL).toUpperCase(), ...[a.VOLUME, a.QTCONT, a.QTFOR].map(v => t(v) === '' ? '' : String(Number(v)))].join('/'); return /^[A-Z]{1,4}(\/\d{1,4}(\.\d+)?){2}\/[1-9]\d?$/.test(o) ? o : ''; };
 // UN: a quantidade e o "contem" e so vale com volume 1.
 const daParaMudar = o => { const [u, v, c] = o.split('/'); return ['CAP', 'CP', 'ENV'].includes(u) || (u === 'UN' && (v === '1' || c === '0')); };
+// Ricardo, 26/12: repetir o desconto da ultima compra. % inteiro sobre o preco cheio; acima do limite vai ao vendedor. Acrescimo nao e repetido.
+const DESCONTO_MAXIMO = 40; // mudar aqui e no config.txt do robo
+const desconto = a => Number(a.PRCOBR) > 0 ? Math.round(Number(a.VRDSC || 0) * 100 / Number(a.PRCOBR)) : 0;
+// Preco cheio de antes, proporcional ao que vai ser feito agora. Vazio = sem referencia: o robo grava e nao envia.
+const precoAntes = (a, l) => {
+  const o = original(a); if (!(Number(a.PRCOBR) > 0) || !o) return '';
+  const [u, v, c, p] = o.split('/'); const base = Number(u === 'UN' && c !== '0' ? c : v);
+  const k = (t(l.capsulas) && base > 0 ? Number(t(l.capsulas)) / base : 1) * (t(l.potes) ? Number(t(l.potes)) / Number(p) : 1);
+  return (Number(a.PRCOBR) * k).toFixed(2);
+};
 const saida = linhas.map(l => {
   const a = achado[String(l.id)]; let motivo = '';
   const fone = t(a && a.TELEFONE).replace(/\D/g, '').replace(/^0+/, '');
@@ -25,8 +35,9 @@ const saida = linhas.map(l => {
   else if (t(l.potes) !== '' && !/^[1-9]\d?$/.test(t(l.potes))) motivo = 'Numero de potes invalido.';
   else if ((t(l.capsulas) !== '' || t(l.potes) !== '') && !original(a)) motivo = 'Nao sei ler a quantidade da requisicao original.';
   else if (t(l.capsulas) !== '' && !daParaMudar(original(a))) motivo = 'Quantidade em gramas ou ml nao e mudada pelo robo.';
+  else if (desconto(a) > DESCONTO_MAXIMO) motivo = 'Desconto da ultima compra acima de ' + DESCONTO_MAXIMO + '%.';
   else if (!/^\d{10,11}$/.test(fone)) motivo = 'Pedido sem telefone valido.';
-  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', telefone: fone };
+  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', desconto: a ? String(desconto(a)) : '', precoantes: a ? precoAntes(a, l) : '', telefone: fone };
 });
 for (const s of saida) {
   const mesmas = saida.filter(x => x.pedido === s.pedido);
@@ -34,8 +45,8 @@ for (const s of saida) {
   if (!s.motivo && mesmas.some(x => x.modo !== s.modo)) s.motivo = 'O pedido tem linhas com modos diferentes.';
 }
 return saida.map(s => {
-  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', original: '', telefone: '' } };
+  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', original: '', desconto: '', precoantes: '', telefone: '' } };
   const outra = saida.find(x => x.pedido === s.pedido && x.motivo);
   const motivo = s.motivo || (outra ? 'Outra formula do mesmo pedido precisa do vendedor.' : '');
-  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, original: s.original, telefone: motivo ? '' : s.telefone } };
+  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, original: s.original, desconto: s.desconto, precoantes: s.precoantes, telefone: motivo ? '' : s.telefone } };
 });

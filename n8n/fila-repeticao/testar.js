@@ -20,6 +20,10 @@ r=en({...B,formulas:[{requisicao:'1',serie:'0',editaveis:{quantidade:60,potes:''
 console.log('entrada ok');
 const dj=(ls,as)=>run('decidir.js',as,{'Linhas novas':ls}); r=dj([L(1,{capsulas:'60',potes:'2'})],[A(1)]); assert(r[0].status=='PRONTO'&&r[0].original=='CAP/120/3/1');
 r=dj([L(1,{capsulas:'60'}),L(2,{potes:'2'})],[A(1,{UNIVOL:'UN ',VOLUME:1,QTCONT:90}),A(2,{UNIVOL:'G  ',VOLUME:30,QTCONT:30})]); assert(r.every(x=>x.status=='PRONTO'));
+r=dj([L(1,{capsulas:'60',potes:'2'})],[A(1,{PRCOBR:'100.00',VRDSC:'29.6'})]); assert(r[0].desconto=='30'&&r[0].precoantes=='100.00');
+r=dj([L(1,{capsulas:'60'}),L(2)],[A(1,{UNIVOL:'UN ',VOLUME:1,QTCONT:90,PRCOBR:180,VRDSC:null}),A(2)]); assert(r[0].desconto=='0'&&r[0].precoantes=='120.00'&&r[1].precoantes===''&&r[1].status=='PRONTO');
+r=dj([L(1)],[A(1,{PRCOBR:100,VRDSC:41})]); assert(r[0].status=='VENDEDOR'&&/acima de 40/.test(r[0].motivo));
+r=at({acao:'pegar'},[P(1,{desconto:'30',precoantes:'95.50'})]); assert(r[0].resposta.formulas[0].desconto=='30'&&r[0].resposta.formulas[0].precoantes=='95.50');
 r=at({acao:'pegar'},[P(1,{capsulas:'60',potes:'2',original:'CAP/120/3/1'})]); assert(r[0].resposta.formulas[0].potes=='2'&&r[0].resposta.formulas[0].original=='CAP/120/3/1');
 const agora=new Date().toISOString(), velha=new Date(Date.now()-31*60000).toISOString(), SP={CLIENTE_PEDIDO:null,TELEFONE:null};
 assert(d([L(1,{createdAt:agora}),L(2,{createdAt:agora})],[A(1,SP),A(2,SP)]).every(x=>/^NOVO:Esperando/.test(x)));

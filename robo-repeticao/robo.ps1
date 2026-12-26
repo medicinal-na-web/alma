@@ -26,6 +26,9 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Pasta 'config.txt'))) {
             'codigo_funcionario' { $cfg.CodigoFuncionario = $Matches[2] }
             'clientes_liberados' { $cfg.ClientesLiberados = $Matches[2] }
             'capsulas_permitidas' { $cfg.CapsulasPermitidas = $Matches[2] }
+            'desconto_maximo'    { $cfg.DescontoMaximo = [int]$Matches[2] }
+            'preco_sobe'         { $cfg.PrecoSobe = [int]$Matches[2] }
+            'preco_cai'          { $cfg.PrecoCai = [int]$Matches[2] }
             'espera_segundos'    { $cfg.EsperaTelaSegundos = [int]$Matches[2] }
         }
     }
@@ -42,7 +45,7 @@ foreach ($f in $linhas) {
     $p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
     $p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
     if ($f.PSObject.Properties['qsp']) { $p.Qsp = "$($f.qsp)".Trim().ToUpper() }
-    foreach ($c in 'Capsulas', 'Potes', 'Original') { if ($f.PSObject.Properties[$c]) { $p.$c = "$($f.$c)".Trim() } }
+    foreach ($c in 'Capsulas', 'Potes', 'Original', 'Desconto', 'PrecoAntes') { if ($f.PSObject.Properties[$c]) { $p.$c = "$($f.$c)".Trim() } }
     $formulas.Add($p)
     Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), potes: $(if ($p.Potes) { $p.Potes } else { 'iguais' }), Q.S.P.: $($p.Qsp), modo: $Modo"
 }

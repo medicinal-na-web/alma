@@ -62,6 +62,12 @@ class Falso {
         D("Cadastro de Clientes", "cadastro", "&Atualizar", "&Cancelar");
         var f = J("Funcionário Recepção", 420, 200); E(f, "1", 5, 5, true); var c = E(f, "", 80, 5, true); E(f, "", 150, 5, false);
         B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text); }
+    static void Acrescimo() {
+        var f = J("Acréscimo e Desconto", 420, 300); f.Controls.Add(new Label { Text = "Preço Final", Top = 150 }); E(f, "R$180,00", 200, 5, false); E(f, "0", 100, 40, true); E(f, "R$0,00", 200, 40, true);
+        var pc = E(f, "0", 100, 75, true); E(f, "R$0,00", 200, 75, true); var fim = E(f, "R$180,00", 200, 120, false); f.Controls.SetChildIndex(pc, 0); f.ActiveControl = pc;
+        pc.Leave += delegate { if (cen == "descontorecusado") return; decimal v = 180m * (100 - int.Parse(pc.Text)) / 100; fim.Text = "R$" + v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); };
+        B(f, "&OK", 5, 180, delegate { f.Close(); }); B(f, "&Cancelar", 200, 180, null); f.ShowDialog(); L("desconto=" + pc.Text + " final=" + fim.Text);
+    }
     static void Fluxo() {
         if (!recebeu) Recebe();
         if (cen == "reaproveita") { // a mesma janela volta com outro texto
@@ -84,7 +90,7 @@ class Falso {
         D("Embalagem", "2880", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
         if (cen == "erronofim") D("Erro", "Falha ao gravar", "OK");
         if (cen == "falhana2" && ++vez == 2) D("Erro", "Falha ao gravar", "OK");
-        D("Acréscimo e Desconto", "R$180,00", "&OK", "&Cancelar", "&Logprix"); D("Retirada", "24/12/2026", "&OK", "&Cancelar", "&Recalcular");
+        Acrescimo(); D("Retirada", "24/12/2026", "&OK", "&Cancelar", "&Recalcular");
         if (cen == "capacidade" || cen == "duascapacidades") D("Atenção!", "Capacidade de entrega em 01/02/2027 (Segunda) esgotada! Continua?", "&Sim", "&Não");
         if (cen == "duascapacidades") D("Atenção!", "Capacidade de entrega em 02/02/2027 (Terça) esgotada! Continua?", "&Sim", "&Não");
         if (cen == "outrapergunta2") D("Atenção!", "Excluir o orçamento?", "&Sim", "&Não");

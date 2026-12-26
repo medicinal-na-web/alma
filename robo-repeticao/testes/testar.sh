@@ -3,11 +3,11 @@
 W=${1:-wine}; SO=${2:-.}; cd "$(dirname "$0")"; T=$(mktemp -d); falhas=0
 mcs -langversion:5 -target:winexe -r:System.Windows.Forms -r:System.Drawing -out:$T/Falso.exe Falso.cs || exit 1
 mcs -langversion:5 -out:$T/Roda.exe Roda.cs ../Robo.cs || exit 1
-caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex) [registro.csv] [capsulas,potes,original ou -] [serie:qsp,...  C no fim = controlada]
+caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex) [registro.csv] [capsulas,potes,original ou -] [serie:qsp,...  C no fim = controlada] [desconto/precoantes]
   [[ $1 =~ $SO ]] || return
   local d=$T/$1; mkdir -p $d; [ -n "$9" ] && cp "$9" $d/registro.csv
   $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & 
-  sleep 3; timeout 150 $W $T/Roda.exe "Z:$d" $3 $4 $5 ${10:--} ${11} </dev/null >$d/saida.txt 2>/dev/null; local rc=$?
+  sleep 3; timeout 150 $W $T/Roda.exe "Z:$d" $3 $4 $5 ${10:--} ${11:-${12:+0:N}} ${12} </dev/null >$d/saida.txt 2>/dev/null; local rc=$?
   touch $d/tela.log $d/registro.csv; cat $d/saida.txt $d/tela.log $d/registro.csv >$d/tudo
   if [ $rc = $6 ] && grep -qE "$7" $d/tudo && ! grep -qE "$8" $d/tudo; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/tudo; falhas=1; fi
   $W taskkill /F /IM Falso.exe >/dev/null 2>&1; sleep 1; }
@@ -55,6 +55,13 @@ caso recalcula recalcula gravar 0 53 0 'CAPSULAS POR DOSE recalculadas pelo sist
 caso contemestranho contemestranho gravar 0 53 1 'antes de Dados corretos, e eu esperava' 'GRAVOU' '' 60,2,CAP/120/3/1
 caso recalculag recalcula gravar 0 53 1 'antes de Dados corretos, e eu esperava' 'GRAVOU' '' -,2,G/120/3/1
 caso telanocampo telanocampo gravar 0 53 1 'nao conheco: "Aviso' 'func=|GRAVOU' '' 60,2,CAP/120/3/1
+caso desconto normal gravar 0 53 0 'preco final R.135,00|R.135,00' 'PAREI|PRECO:' '' - '' 25/180.00
+caso descontozero normal gravar 0 53 0 'desconto=0 final=R.180,00' 'PAREI|PRECO:' '' - '' 0/160.00
+caso subiu normal gravar 0 53 0 'PRECO: fora da faixa: antes R. 150.00, agora R. 180.00' 'PAREI|desconto=[^0]' '' - '' 25/150.00
+caso caiu normal gravar 0 53 0 'PRECO: fora da faixa' 'PAREI|desconto=[^0]' '' - '' 25/240.00
+caso sempreco normal gravar 0 53 0 'PRECO: nao tenho o preco' 'PAREI|desconto=[^0]' '' - '' 25/
+caso descontoalto normal gravar 0 53 1 'acima do limite' 'req=|GRAVOU' '' - '' 41/180.00
+caso descontorecusado descontorecusado gravar 0 53 1 'pode ja ter sido gravado' 'GRAVADO;' '' - '' 25/180.00
 caso qspsim normal gravar 0 53 0 'Componente=Sim' 'PAREI|Componente=N' '' - 0:S
 caso qspnao normal gravar 0 53 0 'Componente=N' 'PAREI|Componente=Sim' '' - 0:N
 caso qspdesconhecido normal gravar 0 53 1 'Nao sei como o Q.S.P.' 'req=|GRAVOU' '' - '0:?'
