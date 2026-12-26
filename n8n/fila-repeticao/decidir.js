@@ -1,5 +1,7 @@
 // Diz se cada linha pode ir ao robo. Na duvida, vai para o vendedor, com o motivo. Um pedido so segue inteiro.
 const CLIENTES_LIBERADOS = ['53']; // em teste: so o cadastro do Ricardo. Mudar aqui e no config.txt do robo.
+// Atendimento novo leva de 5 a 20 minutos para chegar a copia do banco: ate la a linha continua NOVO e e conferida de novo.
+const ESPERA_MS = 30 * 60000, ESPERANDO = 'Esperando o pedido, com o cliente, chegar a copia do banco.';
 const linhas = $('Linhas novas').all().map(i => i.json);
 const achado = {};
 for (const i of $input.all()) if (i.json.ID) achado[String(i.json.ID)] = i.json;
@@ -9,6 +11,7 @@ const saida = linhas.map(l => {
   const fone = t(a && a.TELEFONE).replace(/\D/g, '').replace(/^0+/, '');
   if (!a) motivo = 'Nao achei a requisicao (ou numero invalido na fila).';
   else if (!['ensaio', 'gravar', 'enviar'].includes(t(l.modo))) motivo = 'Modo invalido na fila.';
+  else if (t(a.CLIENTE_PEDIDO) === '' && Date.now() - new Date(l.createdAt).getTime() < ESPERA_MS) motivo = ESPERANDO;
   else if (t(a.CLIENTE) === '' || t(a.CLIENTE) !== t(a.CLIENTE_PEDIDO)) motivo = 'O cliente da requisicao nao e o cliente do pedido.';
   else if (!CLIENTES_LIBERADOS.includes(t(a.CLIENTE))) motivo = 'Cliente fora da lista liberada para teste.';
   else if (Number(a.CONTROLADOS) !== 0) motivo = 'Tem item controlado.';
@@ -24,6 +27,7 @@ for (const s of saida) {
   if (!s.motivo && mesmas.some(x => x.modo !== s.modo)) s.motivo = 'O pedido tem linhas com modos diferentes.';
 }
 return saida.map(s => {
+  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', telefone: '' } };
   const outra = saida.find(x => x.pedido === s.pedido && x.motivo);
   const motivo = s.motivo || (outra ? 'Outra formula do mesmo pedido precisa do vendedor.' : '');
   return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, telefone: motivo ? '' : s.telefone } };

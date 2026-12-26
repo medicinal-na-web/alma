@@ -17,3 +17,9 @@ const en=(b,ls=[])=>run('entrar.js',ls.length?ls:[{}],{'Quem chama':[b]}); const
 r=en(B); assert(r.length==2&&r.every(x=>x.ok&&x.status=='NOVO'&&x.modo=='ensaio')); assert(en(B,[L(1,{status:'FEITO'})]).length==2);
 for(const [b,ls] of [[{...B,modo:'enviar'}],[{...B,modo:'gravar'}],[{...B,pedido:'1 OR 1=1'}],[{...B,formulas:[]}],[{...B,formulas:'x'}],[{...B,formulas:[{requisicao:"1'",serie:'0'}]}],[{...B,formulas:[{requisicao:'1',serie:'0'},{requisicao:'01',serie:'0'}]}],[{...B,formulas:[{requisicao:'1',serie:'0',capsulas:'60'}]}],[B,[L(1)]],[B,[P(1)]],[B,[L(1,{status:'PEGO'})]],[{}]]){const x=en(b,ls);assert(x.length==1&&x[0].ok===false&&x[0].motivo,JSON.stringify(b))}
 console.log('entrada ok');
+const agora=new Date().toISOString(), velha=new Date(Date.now()-31*60000).toISOString(), SP={CLIENTE_PEDIDO:null,TELEFONE:null};
+assert(d([L(1,{createdAt:agora}),L(2,{createdAt:agora})],[A(1,SP),A(2,SP)]).every(x=>/^NOVO:Esperando/.test(x)));
+assert(/^VENDEDOR:.*cliente do pedido/.test(d([L(1,{createdAt:velha})],[A(1,SP)])[0]));
+assert(d([L(1,{createdAt:agora}),L(2,{createdAt:agora})],[A(1,SP)]).every(x=>/^VENDEDOR:/.test(x)));
+assert(d([L(1,{createdAt:agora}),L(2,{pedido:'20000000',createdAt:agora})],[A(1,SP),A(2)]).join().match(/^NOVO.*PRONTO/));
+console.log('espera ok');
