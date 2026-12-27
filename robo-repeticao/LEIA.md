@@ -43,7 +43,7 @@ Visto no sistema real em 26/12, 19:18 a 19:35 (224449-4 com 60 doses e 2 potes; 
 
 ## Desconto e trava de preço
 
-Decisão do Ricardo (26/12, 19:39): repetir o desconto da última compra, com um limite. O limite de 40% é sugestão nossa, falta ele confirmar.
+Decisão do Ricardo (26/12, 19:39): repetir o desconto da última compra, com limite de 40% (confirmado por ele em 27/12).
 
 - O nó `Decidir` da fila calcula `desconto` (% inteiro: VRDSC sobre PRCOBR da requisição original) e `precoantes` (preço cheio de antes, na proporção da nova quantidade e dos potes). O acréscimo antigo (VRTXA) não é repetido.
 - Desconto acima de `desconto_maximo`: nem começa, vai ao vendedor.
