@@ -12,3 +12,7 @@ Pedido do Ricardo em 27/12/2026, 13:51. **Nada disso grava ou envia.** O robô a
 - A data calculada foi igual em cerca de 80%: retirada 256 de 318, entrega 348 de 432, Correios 99 de 131.
 - Hora: retirada às 16h quase sempre; DDD 67 às 20h em 30 de 35. Na entrega, muitos foram gravados com 16h em vez de 18h ou 19h.
 - Correios fora do DDD 67: a regra diz 22h, mas a equipe gravou quase sempre 21h ou 20h (22h em só 2 de 96). A confirmar com o Ricardo.
+
+## Tela (27/12, 13:57, olhada no pedido de teste, sem aprovar)
+
+"Aprovar Orc." com o orçamento selecionado abre a mesma tela de Receitas da repetição, em modo Requisição ("Inclusão Via Orçamento"), com o número do orçamento e tudo preenchido. O campo Retirada vem com a data do orçamento, que pode já ter passado. Cancelar e responder Sim a "Dados não gravados. Confirma cancelamento?" volta sem aprovar. As telas depois do OK ainda não foram vistas.
