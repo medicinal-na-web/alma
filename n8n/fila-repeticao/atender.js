@@ -19,8 +19,9 @@ if (b.acao === 'pegar') {
 if (b.acao === 'resultado' && ['FEITO', 'PAROU'].includes(b.resultado)) {
   const minhas = linhas.filter(l => l.status === 'PEGO' && t(l.pedido) === t(b.pedido));
   if (!minhas.length) return [{ json: { atualizar: false, resposta: { ok: false, motivo: 'Esse pedido nao esta com o robo.' } } }];
-  const orc = {}; for (const o of (Array.isArray(b.orcamentos) ? b.orcamentos : [])) orc[t(o.requisicao) + '-' + t(o.serie)] = t(o.orcamento).replace(/\D/g, '');
+  const k = o => [t(o.requisicao), t(o.serie), t(o.capsulas), t(o.potes)].join('-'); // a mesma formula pode vir em quantidades diferentes
+  const orc = {}; for (const o of (Array.isArray(b.orcamentos) ? b.orcamentos : [])) orc[k(o)] = t(o.orcamento).replace(/\D/g, '');
   // O telefone sai da tabela quando o pedido termina.
-  return minhas.map(l => ({ json: { atualizar: true, id: l.id, status: b.resultado, motivo: t(b.detalhe).slice(0, 300), orcamento: orc[t(l.requisicao) + '-' + t(l.serie)] || t(l.orcamento), telefone: '', resposta: { ok: true } } }));
+  return minhas.map(l => ({ json: { atualizar: true, id: l.id, status: b.resultado, motivo: t(b.detalhe).slice(0, 300), orcamento: orc[k(l)] || t(l.orcamento), telefone: '', resposta: { ok: true } } }));
 }
 return [{ json: { atualizar: false, resposta: { ok: false, motivo: 'Pedido do robo que eu nao conheco.' } } }];

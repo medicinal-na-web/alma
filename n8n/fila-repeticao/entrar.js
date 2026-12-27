@@ -15,8 +15,8 @@ if (!so(b, ['pedido', 'modo', 'formulas']) || formulas.some(f => !so(f, ['requis
 const ed = f => f.editaveis === undefined ? {} : f.editaveis;
 if (formulas.some(f => !ed(f) || typeof ed(f) !== 'object' || !so(ed(f), ['quantidade', 'potes']))) return nao('So quantidade e potes podem mudar.');
 if (formulas.some(f => !/^([1-9]\d{0,2})?$/.test(t(ed(f).quantidade)) || !/^([1-9]\d?)?$/.test(t(ed(f).potes)))) return nao('Quantidade ou potes invalidos.');
-const chaves = formulas.map(f => Number(t(f.requisicao)) + '-' + t(f.serie));
-if (new Set(chaves).size !== chaves.length) return nao('A mesma formula veio duas vezes.');
+const chaves = formulas.map(f => Number(t(f.requisicao)) + '-' + t(f.serie) + '-' + t(ed(f).quantidade) + '-' + t(ed(f).potes)); // quantidades diferentes = opcoes para o cliente escolher
+if (new Set(chaves).size !== chaves.length) return nao('A mesma formula veio duas vezes, com a mesma quantidade.');
 const aberta = $input.all().map(i => i.json).find(l => l.id && t(l.pedido) === t(b.pedido) && ['NOVO', 'PRONTO', 'PEGO'].includes(l.status));
 if (aberta) return nao('Este pedido ja esta na fila.');
 return formulas.map(f => ({ json: { ok: true, pedido: t(b.pedido), requisicao: String(Number(t(f.requisicao))), serie: t(f.serie), capsulas: t(ed(f).quantidade), potes: t(ed(f).potes), modo: 'ensaio', status: 'NOVO' } }));

@@ -2,10 +2,11 @@
 # Uso:  .\robo.ps1            -> ensaio: vai ate "Dados corretos?", responde Nao e cancela (nao grava)
 #       .\robo.ps1 inspecionar -> so le as janelas abertas e salva em inspecao.txt
 #       .\robo.ps1 gravar      -> grava o orcamento (pede confirmacao)
+#       .\robo.ps1 escolher -Pedido <n> -Cancelar a,b -Ficam c [-Valendo]  -> so o escolher.ps1 usa. Sem -Valendo so ensaia
 # Repete todas as linhas da fila.csv do mesmo pedido: o da primeira linha, ou -Pedido <numero>. -Linha <n> faz so aquela linha.
 # -PeloCiclo: so o ciclo.ps1 usa. Ele ja pediu a confirmacao e o crm.ps1 acabou de abrir o pedido pelo numero, entao nao pergunta de novo.
 # Para parar no meio: Ctrl+C, ou crie um arquivo PARAR.txt nesta pasta.
-param([ValidateSet('ensaio','inspecionar','gravar')][string]$Modo = 'ensaio', [int]$Linha = 0, [string]$Pedido = '', [string]$Pasta = $PSScriptRoot, [switch]$PeloCiclo)
+param([ValidateSet('ensaio','inspecionar','gravar','escolher')][string]$Modo = 'ensaio', [int]$Linha = 0, [string]$Pedido = '', [string]$Pasta = $PSScriptRoot, [switch]$PeloCiclo, [string]$Cancelar = '', [string]$Ficam = '', [switch]$Valendo)
 $ErrorActionPreference = 'Stop'
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     Write-Host 'Este servidor restringe scripts (modo de linguagem limitado). O TI precisa liberar este robo; nao tente contornar.' -ForegroundColor Red; exit 2
@@ -33,6 +34,12 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $Pasta 'config.txt'))) {
         }
     }
 }
+$dizer = [Action[string]] { param($s) Write-Host ((Get-Date).ToString('HH:mm:ss') + '  ' + $s) }
+if ($Modo -eq 'escolher') {
+    $um = { param($t) [string[]]@("$t" -split '[ ,;]+' | Where-Object { $_ }) }
+    $robo = New-Object Robo($cfg, $dizer, [Func[string,bool]] { param($s) $false })
+    if ($robo.Escolhe($Pedido, [string[]]@(& $um $Cancelar), [string[]]@(& $um $Ficam), [bool]$Valendo)) { exit 0 } else { exit 1 }
+}
 $fila = @(Import-Csv -Path (Join-Path $Pasta 'fila.csv') -Delimiter ';')
 if ($Linha -lt 0 -or $Linha -gt $fila.Count -or !$fila.Count) { Write-Host "A fila.csv nao tem a linha $Linha." -ForegroundColor Red; exit 2 }
 if ($Linha) { $linhas = @($fila[$Linha - 1]) }
@@ -53,7 +60,6 @@ if ($Modo -eq 'gravar' -and !$PeloCiclo) {
     $r = Read-Host "Isto GRAVA $($formulas.Count) orcamento(s) no Formula Certa. Digite GRAVAR para seguir"
     if ($r -cne 'GRAVAR') { Write-Host 'Cancelado.'; exit 1 }
 }
-$dizer = [Action[string]] { param($s) Write-Host ((Get-Date).ToString('HH:mm:ss') + '  ' + $s) }
 $perguntar = [Func[string,bool]] { param($s) if ($PeloCiclo -and $s -match 'O pedido aberto no MobyPharma e o \d+\?$') { return $true }; return ((Read-Host ($s + ' (S/N)')) -match '^[sS]') }
 $robo = New-Object Robo($cfg, $dizer, $perguntar)
 if ($robo.ExecutaTodas($formulas, ($Modo -eq 'gravar'))) { exit 0 } else { exit 1 }

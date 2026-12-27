@@ -24,6 +24,8 @@ public class Pedido
     public string Desconto = ""; // % inteiro da ultima compra (Ricardo, 26/12: repetir o desconto). Vazio ou 0 = sem desconto
     public string PrecoAntes = ""; // preco cheio da ultima compra, ja proporcional a quantidade e aos potes. Ex.: 180.00
     public bool Muda { get { return !string.IsNullOrEmpty(Capsulas) || !string.IsNullOrEmpty(Potes); } }
+    // A mesma formula pode entrar no pedido em quantidades diferentes (Ricardo, 27/12): no registro a serie vira 4/60/2.
+    public string SerieRegistro { get { return Muda ? Serie + "/" + Capsulas + "/" + Potes : Serie; } }
 }
 
 public class Config
@@ -35,6 +37,7 @@ public class Config
     public int EsperaTelaSegundos = 40;
     public int PausaMs = 700;
     public string PastaRegistro = ".";
+    public string ClasseGrade = "^TcxGridSite$"; public int PrimeiraLinha = 28, AlturaLinha = 17; // lista de orcamentos do MobyPharma, em pontos da tela do 208
 }
 
 public class Janela
@@ -493,7 +496,7 @@ public class Robo
             foreach (string l in File.ReadAllLines(registro, Encoding.UTF8))
             {
                 var k = l.Split(';');
-                if (k.Length > 4 && k[1] == p.NumeroPedido && k[2] == p.Requisicao && k[3] == p.Serie && (k[4] == "GRAVADO" || k[4] == "GRAVANDO"))
+                if (k.Length > 4 && k[1] == p.NumeroPedido && k[2] == p.Requisicao && k[3] == p.SerieRegistro && (k[4] == "GRAVADO" || k[4] == "GRAVANDO"))
                     throw new ParadaException("Esta formula ja foi gravada (ou parou no meio) neste pedido em " + k[0] + ". Nao repito.");
             }
     }
@@ -502,7 +505,7 @@ public class Robo
     {
         string arq = Path.Combine(cfg.PastaRegistro, "registro.csv");
         if (!File.Exists(arq)) File.WriteAllText(arq, "quando;pedido;requisicao;serie;situacao;orcamento;preco;detalhe\r\n", Encoding.UTF8);
-        File.AppendAllText(arq, string.Join(";", new string[] { DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), p.NumeroPedido, p.Requisicao, p.Serie, situacao, orcamento, preco,
+        File.AppendAllText(arq, string.Join(";", new string[] { DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), p.NumeroPedido, p.Requisicao, p.SerieRegistro, situacao, orcamento, preco,
             Regex.Replace(detalhe ?? "", @"[;\r\n]+", " ") }) + "\r\n", Encoding.UTF8);
     }
 
@@ -531,6 +534,168 @@ public class Robo
         }, "a volta para o MobyPharma");
     }
 
+    // ---------- o cliente escolheu uma das opcoes: cancelar as outras ----------
+    // Na lista "Itens do Pedido" do MobyPharma: clique direito na linha, "Cancelado" (Ricardo, 27/12). O Windows nao le a lista,
+    // mas Ctrl+C copia a linha marcada, com os titulos das colunas: o robo confere o numero antes e a situacao depois.
+    [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] k);
+    [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] k);
+    [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
+    [DllImport("user32.dll")] static extern bool CloseClipboard();
+    [DllImport("user32.dll")] static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
+    [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
+    [DllImport("user32.dll")] static extern uint GetMenuState(IntPtr m, uint i, uint f);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetMenuStringW")] static extern int GetMenuString(IntPtr m, uint i, StringBuilder s, int n, uint f);
+
+    class Item { public string Numero, Situacao; public decimal Valor; public bool Disponivel { get { return Situacao == "disponivel"; } } }
+
+    static string AreaDeTransferencia(bool limpar)
+    {
+        for (int i = 0; i < 20; i++, Thread.Sleep(100))
+        {
+            if (!OpenClipboard(IntPtr.Zero)) continue;
+            try
+            {
+                if (limpar) { EmptyClipboard(); return ""; }
+                IntPtr h = GetClipboardData(13), p = h == IntPtr.Zero ? h : GlobalLock(h); // CF_UNICODETEXT
+                if (p == IntPtr.Zero) return "";
+                try { return Marshal.PtrToStringUni(p); } finally { GlobalUnlock(h); }
+            }
+            finally { CloseClipboard(); }
+        }
+        throw new ParadaException("A area de transferencia do Windows esta ocupada.");
+    }
+
+    void Tecla(Janela j, Controle g, int tecla, bool ctrl)
+    {
+        VeSeMandaramParar();
+        uint pid, dele = GetWindowThreadProcessId(g.H, out pid), meu = GetCurrentThreadId(); IntPtr r;
+        SetForegroundWindow(j.H);
+        AttachThreadInput(meu, dele, true); var antes = new byte[256]; GetKeyboardState(antes);
+        try
+        {
+            SetFocus(g.H);
+            var k = new byte[256]; if (ctrl) k[0x11] = k[0xA2] = 0x80;
+            SetKeyboardState(k); Enviar(g.H, 0x100, new IntPtr(tecla), new IntPtr(1), 2, 3000, out r);
+        }
+        finally { SetKeyboardState(antes); AttachThreadInput(meu, dele, false); }
+        Thread.Sleep(80);
+    }
+
+    // A linha marcada, ou null se esta lista nao for a de orcamentos.
+    Item LeLinha(Janela j, Controle g)
+    {
+        string txt = "";
+        for (int v = 0; v < 3 && txt == ""; v++)
+        {
+            AreaDeTransferencia(true); Tecla(j, g, 'C', true);
+            for (int i = 0; i < 10 && txt == ""; i++) { txt = AreaDeTransferencia(false); if (txt == "") Thread.Sleep(100); }
+        }
+        var l = new List<string>(txt.Split('\n')); l.RemoveAll(delegate(string s) { return s.Trim() == ""; });
+        if (l.Count != 2) return null;
+        var t = new List<string>(l[0].TrimEnd('\r').Split('\t')).ConvertAll(new Converter<string, string>(Limpa)); var c = l[1].TrimEnd('\r').Split('\t');
+        int o = t.IndexOf("orcamento"), s1 = t.IndexOf("status"), q = t.IndexOf("vlr. liquido");
+        if (o < 0 || s1 < 0 || q < 0 || c.Length != t.Count) return null;
+        return new Item { Numero = c[o].Trim(), Situacao = Limpa(c[s1]), Valor = Numero(Regex.Replace(c[q], @"[R$\s]", "")) };
+    }
+
+    // Vai ate a primeira linha e desce lendo uma por uma, ate parar de andar.
+    List<Item> LeLista(Janela j, Controle g)
+    {
+        Item a = LeLinha(j, g), b;
+        for (int i = 0; ; i++) { Tecla(j, g, 0x26, false); b = LeLinha(j, g); if (a == null || b == null || i > 60) throw new ParadaException("Nao consegui ler a lista de orcamentos."); if (a.Numero == b.Numero) break; a = b; }
+        var l = new List<Item>();
+        while (l.Count == 0 || l[l.Count - 1].Numero != b.Numero)
+        {
+            if (!Regex.IsMatch(b.Numero, @"^\d{5,8}$") || b.Valor < 0 || l.Exists(delegate(Item x) { return x.Numero == b.Numero; })) throw new ParadaException("Linha da lista que eu nao entendi: orcamento \"" + b.Numero + "\".");
+            l.Add(b); Tecla(j, g, 0x28, false); b = LeLinha(j, g);
+            if (b == null || l.Count > 60) throw new ParadaException("Nao consegui ler a lista de orcamentos.");
+        }
+        return l;
+    }
+
+    static IntPtr MenuAberto(uint thread)
+    {
+        IntPtr achei = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr h, IntPtr p) { uint pid; if (IsWindowVisible(h) && Classe(h) == "#32768" && GetWindowThreadProcessId(h, out pid) == thread) achei = h; return achei == IntPtr.Zero; }, IntPtr.Zero);
+        return achei;
+    }
+
+    // Abre o menu da linha e poe o destaque em "Cancelado". So aperta Enter se for para valer; senao fecha com Esc.
+    void MenuCancelado(Controle g, IntPtr ponto, bool valendo)
+    {
+        uint pid, th = GetWindowThreadProcessId(g.H, out pid); IntPtr w = IntPtr.Zero, m;
+        Postar(g.H, 0x204, new IntPtr(2), ponto); Postar(g.H, 0x205, IntPtr.Zero, ponto); // botao direito, pela fila de mensagens
+        Espera(delegate { return (w = MenuAberto(th)) != IntPtr.Zero; }, "o menu do orcamento");
+        bool certo = false;
+        try
+        {
+            if (Enviar(w, 0x1E1, IntPtr.Zero, IntPtr.Zero, 2, 3000, out m) == IntPtr.Zero || m == IntPtr.Zero) throw new ParadaException("Nao consegui ler o menu do orcamento.");
+            int n = GetMenuItemCount(m), alvo = -1; var nomes = new List<string>();
+            for (int i = 0; i < n; i++) { var s = new StringBuilder(100); GetMenuString(m, (uint)i, s, 100, 0x400); nomes.Add(Limpa(s.ToString())); if (nomes[i] == "cancelado") alvo = i; }
+            if (nomes.IndexOf("disponivel") < 0 || alvo < 0 || (GetMenuState(m, (uint)alvo, 0x400) & 3) != 0) throw new ParadaException("O menu do orcamento nao e o que eu conheco: " + string.Join(", ", nomes.ToArray()));
+            for (int i = 0; i <= n && !certo; i++) { Postar(w, 0x100, new IntPtr(0x28), new IntPtr(1)); Thread.Sleep(200); certo = (GetMenuState(m, (uint)alvo, 0x400) & 0x80) != 0; }
+            if (!certo) throw new ParadaException("Nao consegui destacar Cancelado no menu.");
+        }
+        finally { if (!certo || !valendo) Postar(w, 0x100, new IntPtr(0x1B), new IntPtr(1)); }
+        if (valendo) Postar(w, 0x100, new IntPtr(0x0D), new IntPtr(1));
+        Espera(delegate { return MenuAberto(th) == IntPtr.Zero; }, "o menu do orcamento fechar");
+    }
+
+    static string Lista(List<Item> l) { return string.Join(",", l.ConvertAll(delegate(Item x) { return x.Numero; }).ToArray()); }
+
+    // cancelar e ficam, juntos, tem de ser exatamente os orcamentos disponiveis do pedido: se houver outro, uma pessoa decide.
+    public bool Escolhe(string pedido, string[] cancelar, string[] ficam, bool valendo)
+    {
+        int feitos = 0;
+        try
+        {
+            var todos = new List<string>(cancelar); todos.AddRange(ficam); todos.Sort();
+            if (cancelar.Length == 0 || ficam.Length == 0 || !Regex.IsMatch(pedido ?? "", @"^\d+$") || todos.Exists(delegate(string s) { return !Regex.IsMatch(s, @"^\d{5,8}$"); })) throw new ParadaException("Preciso do pedido, dos orcamentos a cancelar e dos que ficam.");
+            for (int i = 1; i < todos.Count; i++) if (todos[i] == todos[i - 1]) throw new ParadaException("O orcamento " + todos[i] + " aparece duas vezes na escolha.");
+            Janela j = null; Espera(delegate { return (j = Frente()) != null; }, "o MobyPharma");
+            if (!Casa(j.Titulo, T_MOBY)) throw new ParadaException("Deixe o MobyPharma na frente, sem outra janela do sistema. Agora esta " + Descreve(j));
+            var grades = Controles(j.H).FindAll(delegate(Controle c) { return c.Habilitado && Regex.IsMatch(c.Classe, cfg.ClasseGrade); });
+            grades.Sort(delegate(Controle a, Controle b) { return (b.L * b.A).CompareTo(a.L * a.A); });
+            var g = grades.Find(delegate(Controle c) { return LeLinha(j, c) != null; });
+            if (g == null) throw new ParadaException("Nao achei a lista de orcamentos do pedido.");
+            foreach (string numero in cancelar)
+            {
+                var l = LeLista(j, g); var livres = l.FindAll(delegate(Item x) { return x.Disponivel; }).ConvertAll(delegate(Item x) { return x.Numero; });
+                var espero = todos.FindAll(delegate(string s) { return !valendo || Array.IndexOf(cancelar, s) < 0 || Array.IndexOf(cancelar, s) >= feitos; }); livres.Sort();
+                if (string.Join(",", livres.ToArray()) != string.Join(",", espero.ToArray())) throw new ParadaException("O pedido tem disponiveis os orcamentos " + string.Join(",", livres.ToArray()) + " e eu esperava " + string.Join(",", espero.ToArray()) + ".");
+                if (feitos == 0) diz("Lista do pedido conferida: " + string.Join(",", livres.ToArray()));
+                int i = l.FindIndex(delegate(Item x) { return x.Numero == numero; });
+                var ponto = new IntPtr(((cfg.PrimeiraLinha + cfg.AlturaLinha * i) << 16) | 60);
+                Postar(g.H, 0x201, new IntPtr(1), ponto); Postar(g.H, 0x202, IntPtr.Zero, ponto); Thread.Sleep(300);
+                NaLinha(j, g, numero); MenuCancelado(g, ponto, false); Thread.Sleep(300); NaLinha(j, g, numero); // primeiro abre e fecha o menu, para ver se a linha e mesmo essa
+                if (!valendo) { diz("Orcamento " + numero + ": cheguei em Cancelado e fechei o menu, sem escolher"); feitos++; continue; }
+                MenuCancelado(g, ponto, true); Item depois = null;
+                Espera(delegate { var f = Frente(); if (f == null) return false; if (f.H != j.H) throw new ParadaException("Apareceu uma tela ao cancelar: " + Descreve(f)); depois = LeLinha(j, g); return depois != null && depois.Numero == numero && depois.Situacao == "cancelado"; }, "o orcamento " + numero + " ficar Cancelado");
+                feitos++; orcamento = numero; preco = ""; Registra(new Pedido { NumeroPedido = pedido }, "CANCELADO", "o cliente escolheu " + string.Join(",", ficam));
+                diz("Orcamento " + numero + ": Cancelado");
+            }
+            var fim = LeLista(j, g).FindAll(delegate(Item x) { return Array.IndexOf(ficam, x.Numero) >= 0; });
+            if (fim.Count != ficam.Length || fim.Exists(delegate(Item x) { return !x.Disponivel; })) throw new ParadaException("No fim, os orcamentos escolhidos nao estao todos disponiveis.");
+            decimal soma = 0; foreach (var x in fim) soma += x.Valor;
+            orcamento = Lista(fim); preco = soma.ToString("N2", CultureInfo.GetCultureInfo("pt-BR"));
+            Registra(new Pedido { NumeroPedido = pedido }, valendo ? "ESCOLHA" : "ENSAIO", "cancelados " + string.Join(",", cancelar));
+            diz((valendo ? "Escolha pronta" : "Ensaio da escolha pronto, nada foi cancelado") + ": ficam " + orcamento + ", total " + preco); return true;
+        }
+        catch (Exception e)
+        {
+            diz("PAREI: " + e.Message); diz(!valendo ? "Nada foi cancelado." : "ATENCAO: confira a lista do pedido. Confirmados como cancelados: " + feitos + ".");
+            return false;
+        }
+    }
+
+    void NaLinha(Janela j, Controle g, string numero)
+    {
+        var x = LeLinha(j, g); if (x == null || x.Numero != numero || !x.Disponivel) throw new ParadaException("Fui para a linha do orcamento " + numero + " e a tela marcou " + (x == null ? "outra coisa" : x.Numero + ", " + x.Situacao) + ".");
+    }
+
     // ---------- o roteiro ----------
     // Varias formulas no mesmo pedido, uma depois da outra. Confere todas antes de comecar e para na primeira que falhar.
     public bool ExecutaTodas(List<Pedido> formulas, bool gravar)
@@ -543,8 +708,11 @@ public class Robo
             {
                 ConferePedido(p, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"), gravar);
                 if (p.NumeroPedido != formulas[0].NumeroPedido) throw new ParadaException("As formulas sao de pedidos diferentes.");
-                string chave = p.Requisicao.TrimStart('0') + "-" + int.Parse(p.Serie);
-                if (vistas.ContainsKey(chave)) throw new ParadaException("A requisicao " + chave + " esta duas vezes na fila deste pedido.");
+                string chave = p.Requisicao.TrimStart('0') + "-" + int.Parse(p.Serie), quanto = p.Original == "" ? "" : string.Join("/", Esperado(p));
+                if (!vistas.ContainsKey(chave)) vistas[chave] = quanto == ""; // sem o retrato do banco nao da para saber se e outra quantidade
+                else if (quanto == "" || vistas[chave]) throw new ParadaException("A requisicao " + chave + " esta duas vezes na fila deste pedido.");
+                chave += " " + quanto;
+                if (vistas.ContainsKey(chave)) throw new ParadaException("A requisicao " + chave + " esta duas vezes na fila deste pedido, com a mesma quantidade.");
                 vistas[chave] = true;
             }
         }

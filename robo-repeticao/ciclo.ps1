@@ -17,7 +17,8 @@ function Etapa($nome, $arquivo, [string[]]$resto) {
 }
 # O registro e lido como o robo grava: quando;pedido;requisicao;serie;situacao;orcamento;preco;detalhe
 function Registrado($situacoes) { if (Test-Path $registro) { @(Import-Csv $registro -Delimiter ';' -Encoding UTF8 | Where-Object { $_.pedido -eq $Pedido -and $situacoes -contains $_.situacao }) } else { @() } }
-function Chave($x) { "$($x.requisicao)-$($x.serie)" }
+# A mesma formula em outra quantidade e outra linha: na fila vem em capsulas e potes, e no registro a serie vira 4/60/2.
+function Chave($x) { "$($x.requisicao)-$($x.serie)$(if ($x.capsulas -or $x.potes) { "/$($x.capsulas)/$($x.potes)" })" }
 
 try {
     if ($Enviar -and !$Gravar) { throw '-Enviar so vale junto com -Gravar. Para enviar o que ja esta gravado, use o enviar.ps1.' }
@@ -43,7 +44,8 @@ try {
     Etapa 'Repetir e gravar' 'robo.ps1' @('gravar', '-Pedido', $Pedido, '-PeloCiclo')
 
     # A mensagem leva o pedido inteiro. Conta com tudo o que o robo ja gravou nele; se houver algo de fora, o enviar.ps1 ve a diferenca e para.
-    $feitos = @(Registrado 'GRAVADO'); $chaves = @($feitos | ForEach-Object { Chave $_ })
+    $fora = @(Registrado 'CANCELADO' | ForEach-Object { $_.orcamento }) # o cliente escolheu outra opcao
+    $feitos = @(Registrado 'GRAVADO' | Where-Object { $fora -notcontains $_.orcamento }); $chaves = @($feitos | ForEach-Object { Chave $_ })
     $falta = @($fila | Where-Object { $chaves -notcontains (Chave $_) })
     if ($falta.Count) { throw "Sem registro de gravacao: $((@($falta | ForEach-Object { Chave $_ })) -join ', ')." }
     $pt = [Globalization.CultureInfo]::GetCultureInfo('pt-BR'); $soma = [decimal]0

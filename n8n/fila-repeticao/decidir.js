@@ -20,6 +20,8 @@ const precoAntes = (a, l) => {
   const k = (t(l.capsulas) && base > 0 ? Number(t(l.capsulas)) / base : 1) * (t(l.potes) ? Number(t(l.potes)) / Number(p) : 1);
   return (Number(a.PRCOBR) * k).toFixed(2);
 };
+// O que vai ser feito, para achar repetidas: a mesma formula so pode vir de novo em outra quantidade ou numero de potes.
+const quanto = (a, l) => { const o = original(a); if (!o) return ''; const [u, v, c, p] = o.split('/'); const peloContem = u === 'UN' && c !== '0'; const q = t(l.capsulas); return [q && !peloContem ? q : v, q && peloContem ? q : c, t(l.potes) || p].map(Number).join('/'); };
 const saida = linhas.map(l => {
   const a = achado[String(l.id)]; let motivo = '';
   const fone = t(a && a.TELEFONE).replace(/\D/g, '').replace(/^0+/, '');
@@ -37,11 +39,11 @@ const saida = linhas.map(l => {
   else if (t(l.capsulas) !== '' && !daParaMudar(original(a))) motivo = 'Quantidade em gramas ou ml nao e mudada pelo robo.';
   else if (desconto(a) > DESCONTO_MAXIMO) motivo = 'Desconto da ultima compra acima de ' + DESCONTO_MAXIMO + '%.';
   else if (!/^\d{10,11}$/.test(fone)) motivo = 'Pedido sem telefone valido.';
-  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', desconto: a ? String(desconto(a)) : '', precoantes: a ? precoAntes(a, l) : '', telefone: fone };
+  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), quanto: a ? quanto(a, l) : '', modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', desconto: a ? String(desconto(a)) : '', precoantes: a ? precoAntes(a, l) : '', telefone: fone };
 });
 for (const s of saida) {
   const mesmas = saida.filter(x => x.pedido === s.pedido);
-  if (!s.motivo && mesmas.some(x => x.id !== s.id && x.chave === s.chave)) s.motivo = 'A mesma formula esta duas vezes na fila deste pedido.';
+  if (!s.motivo && mesmas.some(x => x.id !== s.id && x.chave === s.chave && (x.quanto === s.quanto || !x.quanto || !s.quanto))) s.motivo = 'A mesma formula esta duas vezes na fila deste pedido, com a mesma quantidade.';
   if (!s.motivo && mesmas.some(x => x.modo !== s.modo)) s.motivo = 'O pedido tem linhas com modos diferentes.';
 }
 return saida.map(s => {

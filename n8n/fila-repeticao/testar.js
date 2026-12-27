@@ -31,3 +31,8 @@ assert(/^VENDEDOR:.*cliente do pedido/.test(d([L(1,{createdAt:velha})],[A(1,SP)]
 assert(d([L(1,{createdAt:agora}),L(2,{createdAt:agora})],[A(1,SP)]).every(x=>/^VENDEDOR:/.test(x)));
 assert(d([L(1,{createdAt:agora}),L(2,{pedido:'20000000',createdAt:agora})],[A(1,SP),A(2)]).join().match(/^NOVO.*PRONTO/));
 console.log('espera ok');
+r=dj([L(1),L(2,{requisicao:'101',capsulas:'60'}),L(3,{requisicao:'101',capsulas:'60',potes:'2'})],[A(1),A(2),A(3)]); assert(r.every(x=>x.status=='PRONTO'),JSON.stringify(r));
+r=dj([L(1),L(2,{requisicao:'101',capsulas:'120'})],[A(1),A(2)]); assert(r.every(x=>/duas vezes/.test(x.motivo)));
+r=en({...B,formulas:[{requisicao:'1',serie:'0',editaveis:{quantidade:60}},{requisicao:'1',serie:'0',editaveis:{quantidade:90}}]}); assert(r.length==2&&r[1].capsulas=='90'); assert(en({...B,formulas:[{requisicao:'1',serie:'0',editaveis:{quantidade:60}},{requisicao:'1',serie:'0',editaveis:{quantidade:60}}]})[0].ok===false);
+r=at({acao:'resultado',pedido:'10718046',resultado:'FEITO',orcamentos:[{requisicao:'101',serie:'0',capsulas:'60',potes:'',orcamento:'7'},{requisicao:'101',serie:'0',capsulas:'90',potes:'',orcamento:'8'}]},[P(1,{status:'PEGO',capsulas:'60'}),P(2,{status:'PEGO',requisicao:'101',capsulas:'90'})]); assert(r[0].orcamento=='7'&&r[1].orcamento=='8');
+console.log('variacoes ok');

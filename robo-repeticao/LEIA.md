@@ -71,6 +71,24 @@ Visto no mesmo dia:
 - "Capacidade de entrega em <data> esgotada! Continua?" (visto em 26/12, só ao gravar, logo depois da retirada). Regra do Ricardo (26/12): desconsiderar sempre. O robô responde Sim uma vez e deixa o aviso no `registro.csv`. Como o texto é desenhado e o Windows não lê, só vale para a pergunta Sim/Não que vem logo depois da retirada; em outro ponto, ou uma segunda vez, para.
 - O primeiro acionamento do menu do CRM depois de Encaminhar CRM se perdeu duas vezes: `comum.ps1` agora repete a abertura do menu. A repetição ainda não foi exercida.
 
+## O cliente pede várias quantidades e escolhe uma
+
+Rotina pedida pelo Ricardo em 27/12: gravar um orçamento por quantidade, mandar todos, o cliente escolhe, e o robô marca os outros como `Cancelado` e reenvia. O cliente vê só o escolhido para pagar.
+
+**Variações.** A mesma requisição e série pode vir mais de uma vez no pedido, desde que a quantidade ou os potes sejam diferentes. A comparação é com o que vai ser feito: pedir 120 numa fórmula que já é de 120 conta como repetida e é recusada. No `registro.csv` a coluna `serie` vira `4/60/2` (série/quantidade/potes) quando algo muda, e continua `4` na repetição igual.
+
+**Ensaio real em 27/12 às 11h10, pela fila e sem gravar:** 224449-4 com 60 e com 90 doses (a original tem 120) no mesmo pedido, 70 segundos ao todo.
+
+**Escolha (`escolher.ps1`).**
+
+- `.\escolher.ps1 <pedido> -Cancelar a,b -Ficam c`: ensaio. Abre, confere a lista, chega em "Cancelado" no menu e fecha com Esc. Não cancela.
+- `... -Telefone <número> -Valendo`: cancela, volta ao CRM, confere a mensagem e para antes de enviar.
+- `... -Telefone <número> -Valendo -Enviar`: faz tudo e libera o CRM. Pede para digitar CANCELAR E ENVIAR.
+
+Como ele acerta a linha: o Windows não lê a lista "Itens do Pedido", mas Ctrl+C copia a linha marcada com os títulos das colunas. O robô lê a lista inteira, confere que `-Cancelar` e `-Ficam` juntos são todos os disponíveis (se houver outro, para), marca a linha, confere o número antes e depois de abrir o menu, lê o menu e só então escolhe "Cancelado". Depois lê a linha de novo para ver se a situação mudou. O `enviar.ps1` só envia se a mensagem tiver exatamente os escolhidos e o total deles.
+
+**Ensaio real em 27/12 às 11h06, no pedido de teste do Ricardo, sem cancelar:** entre 8 orçamentos achou o 246259 e chegou em "Cancelado"; 21 segundos com abrir e liberar o CRM. Falta provar, com autorização: se cancelar vale na hora ou precisa de Salvar, se aparece alguma pergunta e se dá para voltar a "Disponível". A Mônica ainda não mostra as opções nem entende a escolha, e a fila ainda não tem a tarefa "escolher".
+
 ## Uso
 
 1. Copiar a pasta para o servidor. Copiar `config.exemplo.txt` para `config.txt` e `fila.exemplo.csv` para `fila.csv` e preencher.
@@ -93,7 +111,7 @@ Se o Windows recusar o script, é o TI quem libera; não contornar.
 - Regra de item controlado: validar com o farmacêutico.
 - Se o contrato com a Fagron permite um robô nas telas.
 
-Testes: `testes/testar.sh` (Linux, com wine e mono). Dados reais de cliente não entram neste repositório.
+Testes: `testes/testar.sh` (Linux, com wine e mono), `testar-ciclo.sh`, `testar-fila.sh` e `testar-escolher.sh` (com pwsh). Dados reais de cliente não entram neste repositório.
 
 ## Abrir o pedido pelo CRM (`crm.ps1`)
 

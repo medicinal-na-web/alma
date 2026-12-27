@@ -1,5 +1,27 @@
 // Telas de mentira com os mesmos titulos e botoes do MobyPharma, so para testar o robo. Nao fala com nenhum sistema.
 using System; using System.Drawing; using System.IO; using System.Windows.Forms; using System.Collections.Generic;
+// Lista de orcamentos como a do sistema real: o Windows nao le, Ctrl+C copia a linha com os titulos, botao direito marca a linha e abre um menu do Windows.
+class Grade : Control {
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr CreatePopupMenu();
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool AppendMenuW(IntPtr m, uint f, IntPtr id, string s);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int TrackPopupMenu(IntPtr m, uint f, int x, int y, int r, IntPtr h, IntPtr z);
+    public string cen; public Action<string> L; public Action aviso; int sel = 2;
+    public string[][] linhas = { new[] { "246254", "Disponível", "180,00" }, new[] { "246258", "Disponível", "1.200,00" }, new[] { "246253", "Disponível", "90,00" }, new[] { "246260", "Disponível", "470,70" } };
+    public Grade() { SetStyle(ControlStyles.Selectable, true); }
+    protected override bool IsInputKey(Keys k) { return true; }
+    protected override void OnKeyDown(KeyEventArgs e) {
+        if (e.KeyCode == Keys.Up && sel > 0) sel--; if (e.KeyCode == Keys.Down && sel < linhas.Length - 1) sel++;
+        if (e.KeyCode == Keys.C && e.Control) Clipboard.SetText("Status\tOrçamento\tDescrição\tVlr. Líquido\r\n" + linhas[sel][1] + "\t" + linhas[sel][0] + "\tFORMULA\t" + linhas[sel][2] + "\r\n");
+    }
+    protected override void OnMouseDown(MouseEventArgs e) { Focus(); int i = (e.Y - 20) / 17 + (cen == "escolhalinha" ? 1 : 0); if (i >= 0 && i < linhas.Length) sel = i; }
+    protected override void OnMouseUp(MouseEventArgs e) {
+        if (e.Button != MouseButtons.Right) return;
+        var m = CreatePopupMenu(); int n = 1; var p = PointToScreen(e.Location);
+        foreach (var s in cen == "escolhamenu" ? new[] { "&Excluir", "&Alterar" } : new[] { "&Disponível", "&Indisponível", "&Cancelado", "&Não Trabalha" }) AppendMenuW(m, n == 1 ? 3u : 0u, new IntPtr(n++), s);
+        int r = TrackPopupMenu(m, 0x100, p.X, p.Y, 0, Handle, IntPtr.Zero); if (r == 0) return;
+        L("MENU " + r + " em " + linhas[sel][0]); if (cen == "escolhaaviso") aviso(); if (cen != "escolhanaomuda") linhas[sel][1] = new[] { "", "Disponível", "Indisponível", "Cancelado", "Não Trabalha" }[r];
+    }
+}
 class Falso {
     static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem, volume, potes; static CheckBox cxQsp; static int vez = 0;
     static bool Cap { get { return cen == "capsula" || cen == "avisovolume" || cen == "mexeucontem" || cen == "semcaixas" || cen == "real" || cen == "recalcula" || cen == "contemestranho" || cen == "telanocampo"; } }
@@ -16,7 +38,7 @@ class Falso {
         int x = 5; foreach (var b in bs) { var n = b; B(f, b, x, 100, delegate { r = n.Replace("&", ""); f.Close(); }).Width = 90; x += 100; }
         f.ShowDialog(); L(titulo + "=" + r); return r;
     }
-    [STAThread] static void Main(string[] a) {
+    [STAThread] internal static void Main(string[] a) {
         cen = a[0]; log = a[1];
         moby = J("FórmulaCerta - MobyPharma 6.0.563", 900, 500);
         string ped = cen == "outropedido" ? "10799999" : "10717815";
@@ -25,6 +47,11 @@ class Falso {
         B(moby, "&Nova Fórmula", 5, 200, delegate { moby.BeginInvoke((Action)Nova); });
         B(moby, "Encaminhar CRM", 200, 200, delegate { L("ENCAMINHOU"); });
         if (cen == "orcaberta") moby.Shown += delegate { var o = J("FórmulaCerta - Orçamentos 6.0.1148", 700, 300); B(o, "&OK", 5, 5, null).Enabled = B(o, "&Cancelar", 200, 5, null).Enabled = false; o.FormClosed += delegate { L("fechou a que sobrou"); }; o.Show(); };
+        if (cen.StartsWith("escolha")) {
+            moby.Controls.Add(new Panel { Left = 5, Top = 250, Width = 700, Height = 190 }); // outra lista, maior, que nao e a de orcamentos
+            var g = new Grade { cen = cen, L = L, Left = 5, Top = 90, Width = 600, Height = 100, aviso = delegate { D("Aviso", "Motivo do cancelamento", "OK"); } }; moby.Controls.Add(g);
+            if (cen == "escolhajacancelado") g.linhas[0][1] = "Cancelado";
+        }
         Application.Run(moby);
     }
     static void Nova() {

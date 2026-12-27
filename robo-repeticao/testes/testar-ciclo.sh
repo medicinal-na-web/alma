@@ -38,4 +38,5 @@ caso faltaregistro "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 1 'Sem regi
 caso precoruim "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 1 'ilegivel' 'CHAMOU enviar' '' '?'
 caso precofora "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 4 'ordem:crm robo liberar $' 'CHAMOU enviar|PAREI' '' '' '' 'x | PRECO: fora da faixa: antes 1'
 caso precomotivo "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 4 'NAO ENVIEI. 100002-1 PRECO: fora da faixa: antes 1\. ' 'CHAMOU enviar' '' '' '' 'x | PRECO: fora da faixa: antes 1 | y'
+caso canceladafora "10000001 $T -Gravar" 'GRAVAR' - 0 'Orcamentos 501,502 -Total 1.192,50' 'PAREI' $'q;10000001;99;0;GRAVADO;499;R$180,00;\nq;10000001;;;CANCELADO;499;;'
 exit $falhas

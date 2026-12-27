@@ -66,7 +66,7 @@ try {
 
         $orc = @(); if ($modo -ne 'ensaio' -and (Test-Path $registro)) {
             $gravadas = @(Import-Csv $registro -Delimiter ';' -Encoding UTF8 | Where-Object { $_.pedido -eq "$($p.pedido)" -and $_.situacao -eq 'GRAVADO' })
-            $orc = @(foreach ($f in @($p.formulas)) { $g = @($gravadas | Where-Object { $_.requisicao -eq "$($f.requisicao)" -and $_.serie -eq "$($f.serie)" }) | Select-Object -Last 1; if ($g) { @{ requisicao = "$($f.requisicao)"; serie = "$($f.serie)"; orcamento = $g.orcamento } } })
+            $orc = @(foreach ($f in @($p.formulas)) { $g = @($gravadas | Where-Object { $_.requisicao -eq "$($f.requisicao)" -and $_.serie -eq "$($f.serie)$(if ("$($f.capsulas)$($f.potes)") { "/$($f.capsulas)/$($f.potes)" })" }) | Select-Object -Last 1; if ($g) { @{ requisicao = "$($f.requisicao)"; serie = "$($f.serie)"; capsulas = "$($f.capsulas)"; potes = "$($f.potes)"; orcamento = $g.orcamento } } })
         }
         $entrega = ''; $enviados = Join-Path $PSScriptRoot 'enviados.csv'
         if ($modo -eq 'enviar' -and (Test-Path $enviados)) { $u = @(Get-Content $enviados | Where-Object { $_ -like "*;$($p.pedido);*" })[-1]; if ($u -and [datetime]$u.Substring(0, 19) -ge $comecou -and $u -match ';(ENTREGUE|NAO_ENTREGUE|SEM_CONFIRMACAO)$') { $entrega = " Mensagem: $($Matches[1])." } }

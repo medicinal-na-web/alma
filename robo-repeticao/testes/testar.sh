@@ -3,11 +3,12 @@
 W=${1:-wine}; SO=${2:-.}; cd "$(dirname "$0")"; T=$(mktemp -d); falhas=0
 mcs -langversion:5 -target:winexe -r:System.Windows.Forms -r:System.Drawing -out:$T/Falso.exe Falso.cs || exit 1
 mcs -langversion:5 -out:$T/Roda.exe Roda.cs ../Robo.cs || exit 1
+mcs -langversion:5 -main:Junto -r:System.Windows.Forms -r:System.Drawing -out:$T/Junto.exe Junto.cs Falso.cs Roda.cs ../Robo.cs || exit 1
 caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex) [registro.csv] [capsulas,potes,original ou -] [serie:qsp,...  C no fim = controlada] [desconto/precoantes]
   [[ $1 =~ $SO ]] || return
   local d=$T/$1; mkdir -p $d; [ -n "$9" ] && cp "$9" $d/registro.csv
-  $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & 
-  sleep 3; timeout 150 $W $T/Roda.exe "Z:$d" $3 $4 $5 ${10:--} ${11:-${12:+0:N}} ${12} </dev/null >$d/saida.txt 2>/dev/null; local rc=$?
+  local prog=Roda.exe; if [[ $3 == escolh* ]]; then prog="Junto.exe $2 Z:$d/tela.log"; else $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & sleep 3; fi
+  timeout 150 $W $T/$prog "Z:$d" $3 $4 $5 ${10:--} ${11:-${12:+0:N}} ${12} </dev/null >$d/saida.txt 2>/dev/null; local rc=$?
   touch $d/tela.log $d/registro.csv; cat $d/saida.txt $d/tela.log $d/registro.csv >$d/tudo
   if [ $rc = $6 ] && grep -qE "$7" $d/tudo && ! grep -qE "$8" $d/tudo; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/tudo; falhas=1; fi
   $W taskkill /F /IM Falso.exe >/dev/null 2>&1; sleep 1; }
@@ -81,4 +82,20 @@ caso variasensaio normal ensaio 0 53 0 'Formula 2 de 2' 'GRAVOU|PAREI' '' - 0:N,
 caso falhana2 falhana2 gravar 0 53 1 'INCOMPLETO: terminei 1 de 3' 'Formula 3 de' '' - 0:N,1:S,2:N
 caso umacontrolada normal gravar 0 53 1 'Nao comecei nenhuma' 'req=|GRAVOU' '' - 0:N,1:SC
 caso duplicada normal gravar 0 53 1 'esta duas vezes' 'req=|GRAVOU' '' - 1:N,1:N
+caso variacoes real gravar 0 53 0 '224449;0/90/2;GRAVADO' 'PAREI' '' 60,2,CAP/120/3/1 0:N:60,0:N:90
+printf "x;10717815;224449;0;GRAVADO;1;1;\n" >$T/outraqtd.csv
+caso variacaodepois real gravar 0 53 0 '224449;0/60/2;GRAVADO' 'PAREI' $T/outraqtd.csv 60,2,CAP/120/3/1
+printf "x;10717815;224449;0/60/2;GRAVADO;1;1;\n" >$T/mesmaqtd.csv
+caso variacaorepetida real gravar 0 53 1 'Nao repito' 'req=|GRAVOU' $T/mesmaqtd.csv 60,2,CAP/120/3/1
+caso duasquantidades real ensaio 0 53 1 'duas vezes na fila deste pedido, com a mesma' 'req=|GRAVOU' '' 60,2,CAP/120/3/1 0:N,0:N
+caso escolhaensaio escolha escolher 246254,246258 246253,246260 0 'nada foi cancelado: ficam 246253,246260, total 560,70' 'MENU|PAREI|CANCELADO;'
+caso escolhavale escolha escolhervalendo 246260,246254 246253,246258 0 'ESCOLHA;246258,246253;1.290,00' 'PAREI|MENU [^3]|em 24625[38]'
+caso escolhaum escolha escolhervalendo 246254,246258,246253 246260 0 'ESCOLHA;246260;470,70' 'PAREI|MENU [^3]|em 246260'
+caso escolhaextra escolha escolhervalendo 246254 246260 1 'e eu esperava 246254,246260' 'MENU|CANCELADO;'
+caso escolhajacancelado escolhajacancelado escolhervalendo 246258 246253,246260 0 'ESCOLHA;246253,246260;560,70' 'PAREI|em 246254'
+caso escolhadenovo escolhajacancelado escolhervalendo 246254,246258 246253,246260 1 'e eu esperava' 'MENU|CANCELADO;'
+caso escolhalinha escolhalinha escolhervalendo 246254 246258,246253,246260 1 'a tela marcou 246258' 'MENU|CANCELADO;'
+caso escolhamenu escolhamenu escolhervalendo 246254 246258,246253,246260 1 'nao e o que eu conheco: excluir' 'MENU|CANCELADO;'
+caso escolhaaviso escolhaaviso escolhervalendo 246254 246258,246253,246260 1 'Apareceu uma tela ao cancelar|nao andou|Esperei' 'CANCELADO;|ESCOLHA;'
+caso escolhanaomuda escolhanaomuda escolhervalendo 246254,246258 246253,246260 1 'ficar Cancelado' 'em 246258|CANCELADO;|ESCOLHA;'
 echo "pasta: $T"; exit $falhas
