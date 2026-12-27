@@ -16,7 +16,7 @@ function agrupa(rows) {
     const k = `${l.NRRQU}-${String(l.SERIER).trim()}`;
     if (!m.has(k)) m.set(k, { requisicao: l.NRRQU, serie: String(l.SERIER).trim(), cliente: l.CDCLI, cliente_pedido: l.CLIPED, volume: l.VOLUME, univol: l.UNIVOL, contem: Number(l.QTCONT) || 0, potes: Number(l.QTFOR) || 1, especie: String(l.ESPECIE || '').trim(), nomes: '', retirada: l.DTRET, entrada: l.DTENTR, controlado: Number(l.CTRL) > 0, sem_cadastro: Number(l.SEMCAD) > 0, itens: [] });
     if (l.COMP) m.get(k).nomes += ' | ' + String(l.COMP).toUpperCase();
-    if (l.COMP && !/^(COPO|AGUA|BASE|SACHE|EMBALAG|FRASCO|POTE|TAMPA)/i.test(String(l.COMP).trim())) m.get(k).itens.push({ id: l.ITEMID, nome: nomeAtivo(l.COMP), dose: dose(l.QUANT, l.UNIDA) });
+    if (l.COMP && !/^(COPO|AGUA|BASE|SACHE|EMBALAG|FRASCO|POTE|TAMPA)/i.test(String(l.COMP).trim())) m.get(k).itens.push({ id: l.ITEMID, nome: nomeAtivo(l.COMP), dose: dose(l.QUANT, l.UNIDA), q: Number(l.QUANT), u: String(l.UNIDA || '') });
   }
   // So tinha base (ex.: BASE SHAMPOO): mostra ela, para a formula nao aparecer sem nome.
   for (const f of m.values()) if (!f.itens.length) f.itens = f.nomes.split(' | ').filter(Boolean).map((n, k) => ({ id: k, nome: nomeAtivo(n), dose: '' }));
@@ -62,7 +62,50 @@ function montaOpcoes(f, ops, unidade) {
 const numeradas = ops => ops.map((o, k) => `${k + 1}. ${o.nome}`).join('\n');
 const ativos = f => descreve({ ...f, retirada: null }).slice(tamanho(f).length + 2);
 
+// Foto: compara os ativos e as doses lidas com a formula do cadastro. Dose diferente nunca passa como repeticao.
+const FATOR = { kg: ['g', 1e6], g: ['g', 1e3], mg: ['g', 1], mcg: ['g', 1e-3], ug: ['g', 1e-3], ui: ['ui', 1], '%': ['%', 1], ml: ['ml', 1] };
+const valor = (n, u) => { const f = FATOR[String(u || '').trim().toLowerCase()]; return f && isFinite(n) ? [f[0], n * f[1]] : null; };
+function doseLida(s) {
+  const m = String(s || '').trim().toLowerCase().match(/^([\d.,]+)\s*(kg|mg|mcg|ug|g|ui|%|ml)/); if (!m) return null;
+  let n = m[1]; if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(n)) n = n.replace(/\./g, ''); // 2.000 UI
+  return valor(parseFloat(n.replace(',', '.')), m[2]);
+}
+function comparaFoto(f, lida) {
+  const comTermo = lida.ativos.filter(a => a.ts.length), livres = f.itens.map(i => ({ ...i, n: i.nome.toUpperCase() + ' ' }));
+  let achados = 0, doseOutra = 0;
+  for (const a of comTermo) {
+    const pontos = i => a.ts.filter(alt => alt.some(x => i.n.includes(x))).length;
+    const i = livres.filter(x => !x.usado && pontos(x)).sort((x, y) => pontos(y) - pontos(x))[0]; if (!i) continue;
+    i.usado = true; achados++;
+    const d = doseLida(a.dose), e = valor(i.q, i.u); if (d && e && d[0] === e[0] && Math.abs(d[1] - e[1]) > 0.02 * e[1]) doseOutra++;
+  }
+  return { parte: comTermo.length ? achados / comTermo.length : null, sobra: livres.filter(x => !x.usado).length, doseOutra };
+}
+// Devolve as formulas achadas, na ordem da foto, e o que nao deu para resolver.
+function casaFoto(lidas, forms) {
+  const achei = [], falta = { dose: 0, numero: 0, historico: 0, outro: 0 };
+  for (const l of lidas) {
+    if (l.requisicao) {
+      const todas = forms.filter(f => Number(f.requisicao) === l.requisicao && (!l.serie || f.serie === l.serie)), minhas = todas.filter(f => f.cliente === f.cliente_pedido);
+      if (!minhas.length) { falta[todas.length ? 'outro' : 'numero']++; continue; }
+      const p = minhas.map(f => ({ f, c: comparaFoto(f, l) })), mx = Math.max(...p.map(x => x.c.parte == null ? 1 : x.c.parte));
+      if (mx < 0.3) { falta.numero++; continue; } // quase nenhum ativo bate: numero lido errado
+      achei.push(...p.filter(x => (x.c.parte == null ? 1 : x.c.parte) === mx).map(x => x.f));
+    } else {
+      const p = forms.filter(f => f.cliente === f.cliente_pedido).map(f => ({ f, c: comparaFoto(f, l) })).filter(x => x.c.parte >= 0.8 && (!l.completos || x.c.sobra <= 1));
+      const iguais = p.filter(x => !x.c.doseOutra);
+      if (!iguais.length) { falta[p.length ? 'dose' : 'historico']++; continue; }
+      const mx = Math.max(...iguais.map(x => x.c.parte - x.c.sobra / 100));
+      achei.push(...iguais.filter(x => x.c.parte - x.c.sobra / 100 === mx).map(x => x.f).sort((a, b) => new Date(b.entrada) - new Date(a.entrada)));
+    }
+  }
+  return { achei: [...new Set(achei)], falta };
+}
+
 const T = {
+  naoLeu: ['Não consegui ver a fórmula nessa foto. Me passa o número que vem no rótulo, algo como 123456-0? Se não tiver, o nome de um ativo da fórmula já me ajuda.', 'A foto chegou, mas não consegui identificar a fórmula nela. Me diz o número do rótulo (tipo 123456-0) ou o nome de algum ativo, que eu procuro por aqui.'],
+  viFoto: ['Vi a foto aqui 😊', 'Recebi a foto 😊', 'Olhei a foto aqui 😊'],
+  faltouFoto: ['As outras da foto eu não encontrei iguais nos seus pedidos.', 'O restante da foto não apareceu igual nos seus pedidos anteriores.'],
   opcoes: [(f, l) => `Posso preparar estas opções pra você comparar:\n${l}\nA fórmula é a mesma em todas: ${ativos(f)}.${aviso(f)} Confirma pra mim?`, (f, l) => `Então ficam estas opções:\n${l}\nOs ativos e as doses são os mesmos: ${ativos(f)}.${aviso(f)} Posso preparar assim?`],
   filaOpcoes: ['Perfeito! Vou preparar um orçamento de cada opção e te envio por aqui, pra você comparar e escolher 😊', 'Combinado! Preparo os orçamentos das opções e te mando aqui mesmo. Aí é só me dizer qual você prefere 😊'],
   qualOpcao: [l => `Só pra eu não errar, qual destas opções você prefere?\n${l}`, l => `Me confirma qual delas você quer?\n${l}`],
@@ -102,6 +145,7 @@ for (const it of $('Entende a mensagem').all()) {
 
   if (c.acao === 'perguntar_numero') { r.resposta = pick(T.pergunta); r.etapa_depois = 'repete_pergunta'; }
   else if (c.acao === 'perguntar_ativo') { r.resposta = pick(T.ativo); r.etapa_depois = 'repete_ativo'; }
+  else if (c.acao === 'perguntar_foto') { r.resposta = pick(T.naoLeu); r.etapa_depois = 'repete_ativo'; }
   else if (c.acao === 'vendedor') paraVendedor(c.motivo);
   else if (['perguntar_escolha', 'confirmar_escolha', 'escolha_confirmada'].includes(c.acao)) {
     const cd = c.escolhidas[0], ops = cd.opcoes;
@@ -118,10 +162,23 @@ for (const it of $('Entende a mensagem').all()) {
       r.escolha = { pedido: c.pedido, requisicao: String(cd.requisicao), serie: cd.serie, ficam: c.indices.map(ed), saem: sai.map(ed) };
     }
   }
-  else if (c.acao === 'busca_numero' || ['busca_ativo', 'busca_lista', 'busca_ultimo', 'busca_tipo'].includes(c.acao)) {
+  else if (c.acao === 'busca_numero' || ['busca_ativo', 'busca_lista', 'busca_ultimo', 'busca_tipo', 'busca_foto'].includes(c.acao)) {
     const outro = forms.filter(f => f.cliente !== f.cliente_pedido);
     forms = forms.filter(f => f.cliente === f.cliente_pedido);
-    const b = c.busca || {};
+    const b = c.busca || {}; let faltou = 0;
+    if (c.acao === 'busca_foto') {
+      const x = casaFoto(b.foto, [...forms, ...outro]); forms = x.achei; r.foto = { lidas: b.foto.length, ...x.falta };
+      faltou = x.falta.dose + x.falta.numero + x.falta.historico + x.falta.outro;
+      // o cliente escreveu qual quer ("so a de rhodiola"): fica ela
+      if (forms.length > 1 && (b.termos || []).length) { const mx = Math.max(...forms.map(f => quantosTermos(f, b.termos))); if (mx) { forms = forms.filter(f => quantosTermos(f, b.termos) === mx); faltou = 0; } }
+      if (!forms.length) {
+        if (x.falta.dose) paraVendedor('foto_dose_diferente');
+        else if (x.falta.outro) paraVendedor('requisicao_de_outro_cliente');
+        else if (x.falta.historico || c.etapa === 'repete_ativo') paraVendedor('foto_nao_achou_formula');
+        else { r.acao = 'perguntar_foto'; r.motivo = 'numero_da_foto_nao_achado'; r.resposta = pick(T.naoLeu); r.etapa_depois = 'repete_ativo'; }
+        out.push({ json: r }); continue;
+      }
+    }
     if (c.acao === 'busca_ativo') {
       // quem tem mais dos ativos ditos fica; o tipo so filtra se sobrar alguma
       const mx = Math.max(0, ...forms.map(f => quantosTermos(f, b.termos)));
@@ -131,7 +188,7 @@ for (const it of $('Entende a mensagem').all()) {
     // sem composicao no cadastro nao da para o cliente conferir
     const semNome = forms.length; forms = forms.filter(f => f.itens.length); const escondeu = semNome > forms.length;
     // disse a quantidade: fica a formula com ela; se nenhuma tem, e mudanca de quantidade, que o robo faz (Ricardo, 26/12). Em g ou ml vai ao vendedor
-    if (b.quantidade && forms.length) { const s = forms.filter(f => quanto(f) === b.quantidade); if (s.length) forms = s; }
+    if (b.quantidade && forms.length && !(b.foto && b.foto.length > 1)) { const s = forms.filter(f => quanto(f) === b.quantidade); if (s.length) forms = s; }
     const outraQtd = b.gml && forms.length && forms.every(f => ['G', 'ML'].includes(uni(f))) && !forms.some(f => Number(f.volume) === b.gml || f.contem === b.gml);
     if (escondeu && (!forms.length || c.acao === 'busca_ultimo')) paraVendedor('formula_sem_composicao');
     else if (outraQtd) paraVendedor('quer_outra_quantidade');
@@ -143,10 +200,11 @@ for (const it of $('Entende a mensagem').all()) {
     } else {
       // so formulas diferentes, mais recentes primeiro, ate 4
       const vistos = new Set();
-      forms = forms.sort((a, b) => new Date(b.entrada) - new Date(a.entrada)).filter(f => { const k = f.itens.map(i => i.nome + i.dose).join('|') + tamanho(f); if (vistos.has(k)) return false; vistos.add(k); return true; });
+      if (c.acao !== 'busca_foto') forms.sort((a, b) => new Date(b.entrada) - new Date(a.entrada)); // da foto: fica a ordem da foto
+      forms = forms.filter(f => { const k = f.itens.map(i => i.nome + i.dose).join('|') + tamanho(f); if (vistos.has(k)) return false; vistos.add(k); return true; });
       // disse so o tipo: primeiro as especies que batem, depois as 5 e 6 que podem ser
       if (c.acao === 'busca_tipo' && b.regra) forms = [...forms.filter(f => b.regra.esp.includes(f.especie)), ...forms.filter(f => !b.regra.esp.includes(f.especie))];
-      r.achadas = forms.length; forms = forms.slice(0, c.acao === 'busca_ultimo' ? 9 : 4); // o ultimo pedido aparece inteiro
+      r.achadas = forms.length; forms = forms.slice(0, ['busca_ultimo', 'busca_foto'].includes(c.acao) ? 9 : 4); // o ultimo pedido e a foto aparecem inteiros
       r.candidatos = forms.map(f => ({ requisicao: f.requisicao, serie: f.serie, descricao: descreve(f), controlado: f.controlado, sem_cadastro: f.sem_cadastro, opcoes: b.opcoes || null, quantidade: b.quantidade || null, potes: b.potes || null, unidade: b.unidade || null }));
       const op1 = forms.length === 1 && b.opcoes ? montaOpcoes(forms[0], b.opcoes, b.unidade) : null;
       const m1 = forms.length === 1 ? (op1 && op1.opcoes && op1.opcoes.length === 1 ? mudanca(forms[0], op1.opcoes[0]) : op1 && op1.motivo ? op1 : mudanca(forms[0], b)) : null;
@@ -159,6 +217,10 @@ for (const it of $('Entende a mensagem').all()) {
       else
       if (forms.length === 1) { r.resposta = r.tipo_usado === false ? pick(T.outroTipo)(NOME_TIPO[b.tipo], descreve(forms[0])) : pick(T.achou)(forms[0]); r.etapa_depois = 'repete_confirma'; }
       else { r.resposta = (r.tipo_usado === false ? `${NOME_TIPO[b.tipo]} eu não encontrei. ` : '') + pick(T.lista)(forms.map((f, k) => `${k + 1}. ${curta(f)}`).join('\n')); r.etapa_depois = 'repete_escolhe'; }
+      if (c.acao === 'busca_foto' && /^repete_/.test(r.etapa_depois)) {
+        r.resposta = `${pick(T.viFoto)} ${r.resposta}`;
+        if (faltou) r.resposta = r.etapa_depois === 'repete_escolhe' ? r.resposta.replace(/\n(?=[^\n]*$)/, `\n${pick(T.faltouFoto)} `) : `${r.resposta} ${pick(T.faltouFoto)}`;
+      }
     }
   } else if (c.acao === 'pronto_para_fila' || c.acao === 'confirmar_mudanca') {
     const esc = agrupa(rows); const pedido = f => (c.escolhidas || []).find(e => String(e.requisicao) === String(f.requisicao) && String(e.serie).trim() === f.serie) || {};

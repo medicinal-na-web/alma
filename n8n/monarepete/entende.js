@@ -60,7 +60,7 @@ const sqlTipo = k => { const p = TIPOS[k], e = `TRIM(CAST(r.TPFORMAFARMA AS VARC
 const PARADAS = new Set(('a o de da do das dos e com que era minha meu minhas meus formula formulas formulacao formulacoes quero quer queria repetir repete repita repetido repeticao refazer refaz renovar manipular manipulacao manipulado manipulada essa esse essas esses isso aquela aquele aquelas aqueles uma um uns umas tinha tem tenho acho foi fiz fizemos feito feita pra para por favor gentileza ' +
   'oi ola bom boa dia tarde noite tudo bem mg mcg ml pote potes frasco sim nao mais menos agora aqui ainda mesmo mesma dela dele nome numero sei lembro gostaria preciso precisava precisando poderia podem pode consegue conseguem conseguir vou vamos voce voces fazer faz favor pedido pedidos pedir receita receitas remedio remedios medicamento medicamentos medicacao produto produtos ' +
   'novo novamente outra outro vez ultima ultimo ultimas ultimos anterior passado passada compra comprar comprei orcamento orcar valor quanto fica custa enviar envia mandar manda passar passa solicitar solicito encomendar somente apenas so tambem como quando qual quais onde capsula capsulas caps comprimido comprimidos sache saches sachet envelope envelopes creme cremes gel locao locoes serum pomada shampoo xampu sabonete ' +
-  'emulsao tonico strip strips filme filmes goma gomas chocolate pastilha sublingual gotas xarope spray doutor doutora medico medica nutricionista obrigado obrigada mes meses dias hoje amanha urgente acabou acabando terminou uso usei usava tomo tomar tomava tomando filho filha mae pai marido esposa cabelo pele rosto dormir sono unidades unidade dose doses igual igualzinha verdade achei embalagem rotulo caixa perdi joguei fora esqueci chama chamava base ativo ativos componente algum alguma assim daquele daquela vitamina vitaminas suplemento estou estava esta estao entao porque tipo seria sera sobre aquilo parece sabe saber lembra lembrar olhar rotulos atendente falar conta pouco muito certo certeza unica unico primeira segunda terceira sempre comecar continuar cliente nossa nosso').split(' '));
+  'emulsao tonico strip strips filme filmes goma gomas chocolate pastilha sublingual gotas xarope spray doutor doutora medico medica nutricionista obrigado obrigada mes meses dias hoje amanha urgente acabou acabando terminou uso usei usava tomo tomar tomava tomando filho filha mae pai marido esposa cabelo pele rosto dormir sono unidades unidade dose doses igual igualzinha verdade achei embalagem rotulo caixa perdi joguei fora esqueci chama chamava base ativo ativos componente algum alguma assim daquele daquela vitamina vitaminas suplemento estou estava esta estao entao porque tipo seria sera sobre aquilo parece sabe saber lembra lembrar olhar rotulos atendente falar conta pouco muito certo certeza unica unico primeira segunda terceira sempre comecar continuar cliente nossa nosso foto fotos imagem segue anexo print').split(' '));
 const CURTOS = { b12: ['B12', 'COBALAMIN'], nac: ['ACETILCISTEINA', 'N-ACETIL', 'NAC '], dhea: ['DHEA', 'PRASTERONA'], gaba: ['GABA'], zma: ['ZMA'], cbd: ['CBD', 'CANABIDIOL'], peg: ['PEG ', 'POLIETILENOGLICOL'], coq10: ['COENZIMA', 'UBIQUIN'], q10: ['COENZIMA', 'UBIQUIN'], htp: ['HTP'], msm: ['MSM'], dmae: ['DMAE'], whey: ['WHEY'], pqq: ['PQQ', 'PIRROLOQUINOLINA'], '5htp': ['HTP'], iodo: ['IODO', 'IODETO'] };
 const limpaSql = s => String(s).toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 30);
 // Cada termo e uma lista de nomes possiveis no cadastro.
@@ -113,6 +113,17 @@ function entendeEscolha(t, ops, escolhida) {
   return indices.length ? { acao: 'confirmar_escolha', indices } : { acao: 'perguntar_escolha' };
 }
 
+// Foto lida pela IA (no "Junta a leitura da foto"): so formulas, sem dado de pessoa. Cada ativo guarda os nomes possiveis no cadastro.
+// Com numero, procura pela chave. Sem numero (receita), procura no historico do cliente pelos ativos; a conferencia de ativos e doses e na resposta.
+function preparaFoto(foto) {
+  const fs = (foto.formulas || []).slice(0, 9).map(f => {
+    const m = String(f.requisicao || '').replace(/\s/g, '').match(/^(\d{5,7})(?:[-\/.](\d{1,2}))?$/);
+    return { requisicao: m ? +m[1] : null, serie: m && m[2] ? String(+m[2]) : null, completos: f.completos !== false, ativos: (f.ativos || []).slice(0, 30).map(a => ({ nome: String(a.nome || '').slice(0, 60), dose: String(a.dose || '').slice(0, 20), ts: termos(norm(a.nome)) })) };
+  }).filter(f => f.requisicao || f.ativos.some(a => a.ts.length));
+  const vistas = new Set(); // duas fotos do mesmo rotulo
+  return fs.filter(f => { const k = f.requisicao ? `${f.requisicao}-${f.serie}` : f.ativos.map(a => a.nome + a.dose).join('|'); if (vistas.has(k)) return false; vistas.add(k); return true; });
+}
+
 const out = [];
 for (const it of $input.all()) {
   const c = it.json;
@@ -133,6 +144,8 @@ for (const it of $input.all()) {
 
   if (!pedido) { r.acao = 'vendedor'; r.motivo = 'sem_pedido'; r.sql = vazio; out.push({ json: r }); continue; }
 
+  // Foto no meio da escolha das opcoes: nao da para saber se e outra formula.
+  if (c.foto && (etapa === 'repete_opcoes' || etapa === 'repete_escolha')) { r.acao = 'vendedor'; r.motivo = 'foto_na_escolha'; r.sql = vazio; out.push({ json: r }); continue; }
   if (etapa === 'repete_opcoes' || etapa === 'repete_escolha') {
     const cand = (c.candidatos || [])[0] || {}, ops = cand.opcoes || [];
     const e = entendeEscolha(t, ops, etapa === 'repete_escolha' ? cand.escolhida : null);
@@ -181,7 +194,7 @@ for (const it of $input.all()) {
 
   // Busca: inicio (o cliente pode ja dizer qual e), repete_pergunta (esperava numero) e repete_ativo (esperava ativo).
   // No inicio, perguntar o preco faz parte do pedido: o orcamento responde.
-  if (etapa !== 'inicio' && DESVIO.test(t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; r.sql = vazio; out.push({ json: r }); continue; }
+  if (etapa !== 'inicio' && !c.foto && DESVIO.test(t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; r.sql = vazio; out.push({ json: r }); continue; }
   const num = String(c.texto_cliente || '').match(/(?<!\d)(\d{5,7})\s*[-\/. ]\s*(\d{1,2})(?!\d)/);
   if (num) {
     r.acao = 'busca_numero'; r.busca = { requisicao: +num[1], serie: String(+num[2]) };
@@ -201,7 +214,24 @@ for (const it of $input.all()) {
   const tipo = tipos.length === 1 ? tipos[0] : null; // dois tipos na mesma frase: nao filtra
   const gml = t.match(/\b(\d{1,3})\s*(ml|g|gramas?)\b/);
   r.busca = { termos: ts, tipo, opcoes: muda.opcoes, quantidade: muda.quantidade, potes: muda.potes, unidade: muda.unidade, gml: gml ? +gml[1] : null, regra: tipo ? { esp: TIPOS[tipo].esp, uni: TIPOS[tipo].uni || null, naoUni: TIPOS[tipo].naoUni || null } : null };
-  if (ts.length) {
+  const lidas = c.foto ? preparaFoto(c.foto) : [];
+  if (lidas.length) {
+    r.acao = 'busca_foto'; r.busca.foto = lidas;
+    const nums = lidas.filter(f => f.requisicao), semNum = lidas.filter(f => !f.requisicao), q = [];
+    if (nums.length) q.push(`SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND (${nums.map(f => `(r.NRRQU = ${f.requisicao}${f.serie ? ` AND r.SERIER = '${f.serie}'` : ''})`).join(' OR ')})`);
+    if (semNum.length) {
+      // ate 3 nomes de cada formula bastam para trazer as parecidas; o resto confere na resposta
+      const alvo = [...new Set(semNum.flatMap(f => f.ativos.filter(a => a.ts.length).slice(0, 3).flatMap(a => a.ts[0])))].slice(0, 24);
+      q.push(`SELECT FIRST 1500 ${cols} ${base} WHERE r.CDCLI = ${cliPed} AND r.CDFIL = 1 AND r.DTENTR >= DATEADD(-24 MONTH TO CURRENT_DATE)${nums.length ? ` AND r.NRRQU NOT IN (${nums.map(f => f.requisicao).join(',')})` : ''}
+ AND EXISTS (SELECT 1 FROM FC12110 y LEFT JOIN FC03000 py ON py.CDPRO = y.CDPRO LEFT JOIN FC03000 qy ON qy.CDPRO = y.CDPRIN WHERE y.CDFIL = r.CDFIL AND y.NRRQU = r.NRRQU AND y.SERIER = r.SERIER AND y.TPCMP IN ('C', 'S') AND (${alvo.map(a => `UPPER(py.DESCR) CONTAINING '${a}' OR UPPER(qy.DESCR) CONTAINING '${a}'`).join(' OR ')}))
+ ${ordem}`);
+    }
+    r.sql = q.length > 1 ? q.map(s => `SELECT * FROM (${s})`).join(' UNION ALL ') : q[0];
+  } else if (c.foto && !ts.length && !ULTIMO.test(t)) {
+    // foto que nao deu para ler, ou sem formula (comprovante): pergunta uma vez
+    if (etapa === 'repete_ativo') { r.acao = 'vendedor'; r.motivo = 'foto_nao_lida'; } else r.acao = 'perguntar_foto';
+    r.sql = vazio;
+  } else if (ts.length) {
     // Aqui o tipo nao entra no SQL: "Monta a resposta" filtra e, se nada sobrar, mostra o que achou pelo ativo.
     const cond = ts.flat().map(a => `UPPER(py.DESCR) CONTAINING '${a}' OR UPPER(qy.DESCR) CONTAINING '${a}'`).join(' OR ');
     r.acao = 'busca_ativo';
