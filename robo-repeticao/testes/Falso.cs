@@ -64,9 +64,13 @@ class Falso {
         B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text); }
     static void Acrescimo() {
         var f = J("Acréscimo e Desconto", 420, 300); f.Controls.Add(new Label { Text = "Preço Final", Top = 150 }); E(f, "R$180,00", 200, 5, false); E(f, "0", 100, 40, true); E(f, "R$0,00", 200, 40, true);
-        var pc = E(f, "0", 100, 75, true); E(f, "R$0,00", 200, 75, true); var fim = E(f, "R$180,00", 200, 120, false); f.Controls.SetChildIndex(pc, 0); f.ActiveControl = pc;
-        pc.Leave += delegate { if (cen == "descontorecusado") return; decimal v = 180m * (100 - int.Parse(pc.Text)) / 100; fim.Text = "R$" + v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); };
-        B(f, "&OK", 5, 180, delegate { f.Close(); }); B(f, "&Cancelar", 200, 180, null); f.ShowDialog(); L("desconto=" + pc.Text + " final=" + fim.Text);
+        var pc = E(f, "0", 100, 75, true); var vd = E(f, "R$0,00", 200, 75, true); var fim = E(f, "R$180,00", 200, 120, false); f.Controls.SetChildIndex(pc, 0); f.ActiveControl = pc;
+        // Como no sistema real (27/12): o % so preenche o R$, e o preco final so muda ao sair do R$.
+        Func<string, decimal> v = delegate(string x) { return decimal.Parse(x.Replace("R$", "").Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture); };
+        Func<decimal, string> r = delegate(decimal x) { return x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ","); };
+        pc.Leave += delegate { vd.Text = r(180m * v(pc.Text) / 100); };
+        vd.Leave += delegate { if (cen != "descontorecusado") fim.Text = "R$" + r(180m - v(vd.Text)); };
+        B(f, "&OK", 5, 180, delegate { f.Close(); }); B(f, "&Cancelar", 200, 180, null); f.ShowDialog(); L("desconto=" + v(vd.Text) + " final=" + fim.Text);
     }
     static void Fluxo() {
         if (!recebeu) Recebe();

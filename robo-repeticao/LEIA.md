@@ -48,8 +48,10 @@ Decisão do Ricardo (26/12, 19:39): repetir o desconto da última compra, com li
 - O nó `Decidir` da fila calcula `desconto` (% inteiro: VRDSC sobre PRCOBR da requisição original) e `precoantes` (preço cheio de antes, na proporção da nova quantidade e dos potes). O acréscimo antigo (VRTXA) não é repetido.
 - Desconto acima de `desconto_maximo`: nem começa, vai ao vendedor.
 - Na janela "Acréscimo e Desconto" o robô compara o preço cheio de agora com o de antes. Subiu mais que `preco_sobe` (15%), caiu mais que `preco_cai` (20%) ou não há preço de antes: grava sem desconto, anota `PRECO: ...` no `registro.csv` e **não envia**. O `ciclo.ps1` libera o CRM e termina com o código 4; a fila anota `PAROU` com o motivo e continua no próximo pedido.
-- Dentro da faixa: escreve o %, confere o preço final (tolerância de R$ 1,00) e segue.
-- Essa janela só aparece depois de "Dados corretos? Sim", com o orçamento já gravado. Por isso o ensaio não chega nela: até 26/12 só foi testada em telas de mentira. Falta uma gravação real, que precisa de autorização do Ricardo.
+- Dentro da faixa: arredonda o preço final para o real inteiro mais próximo (regra do Ricardo, 27/12: sem valores quebrados), escreve o desconto em R$, confere o preço final exato e segue.
+- Essa janela só aparece depois de "Dados corretos? Sim", com o orçamento já gravado. Por isso o ensaio não chega nela.
+- Gravação real em 27/12, 10:32, autorizada pelo Ricardo só para esse caso, sem enviar: 224449-4 com 60 doses, 2 potes e 10% de teste, orçamento 246260, de R$ 523,00 por R$ 470,70 (antes do arredondamento). O campo em % só preenche o campo em R$; o preço final só muda ao sair do campo em R$. O robô ficou esperando e uma tecla Tab à mão o destravou. Corrigido: agora escreve direto em R$. O caminho novo ainda não foi provado no sistema real.
+- Na mesma gravação, ao fechar a janela Orçamentos veio "Dynamic SQL Error -502, invalid cursor" (orçamento já gravado). Havia backup rodando, segundo o Ricardo; causa não confirmada. O robô parou, como deve, e agora espera 2 s com a tela parada antes de fechar.
 - Medido em 6.070 repetições (18/11 a 18/12): 94% tinham desconto e cerca de 92% ficam em até 40%. O preço cheio cresce na proporção do número de potes (de 1 para 2 potes, 1,98 vez em 104 casos).
 
 ## Q.S.P. igual ao original

@@ -56,7 +56,9 @@ caso contemestranho contemestranho gravar 0 53 1 'antes de Dados corretos, e eu 
 caso recalculag recalcula gravar 0 53 1 'antes de Dados corretos, e eu esperava' 'GRAVOU' '' -,2,G/120/3/1
 caso telanocampo telanocampo gravar 0 53 1 'nao conheco: "Aviso' 'func=|GRAVOU' '' 60,2,CAP/120/3/1
 caso desconto normal gravar 0 53 0 'preco final R.135,00|R.135,00' 'PAREI|PRECO:' '' - '' 25/180.00
-caso descontozero normal gravar 0 53 0 'desconto=0 final=R.180,00' 'PAREI|PRECO:' '' - '' 0/160.00
+caso arredonda normal gravar 0 53 0 'desconto=59.*final=R.121,00' 'PAREI|PRECO:' '' - '' 33/180.00
+caso arredondabaixo normal gravar 0 53 0 'desconto=58,?.*final=R.122,00' 'PAREI|PRECO:' '' - '' 32/180.00
+caso descontozero normal gravar 0 53 0 'desconto=0(.00)? final=R.180,00' 'PAREI|PRECO:' '' - '' 0/160.00
 caso subiu normal gravar 0 53 0 'PRECO: fora da faixa: antes R. 150.00, agora R. 180.00' 'PAREI|desconto=[^0]' '' - '' 25/150.00
 caso caiu normal gravar 0 53 0 'PRECO: fora da faixa' 'PAREI|desconto=[^0]' '' - '' 25/240.00
 caso sempreco normal gravar 0 53 0 'PRECO: nao tenho o preco' 'PAREI|desconto=[^0]' '' - '' 25/

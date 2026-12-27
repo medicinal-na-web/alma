@@ -425,14 +425,16 @@ public class Robo
         if (cheio > antes * (100 + cfg.PrecoSobe) / 100 || cheio < antes * (100 - cfg.PrecoCai) / 100) { Preco("fora da faixa: " + valores); return; }
         diz("Preco dentro da faixa: " + valores);
         if (d == 0) return;
-        if (c.Count != 6 || Reais(c[1]) != 0 || Reais(c[2]) != 0 || Reais(c[3]) != 0 || Reais(c[4]) != 0 || Reais(c[5]) != cheio || !c[3].Habilitado) { Preco("a tela do desconto nao esta como eu esperava"); return; }
-        Escreve(j, c[3], d.ToString());
-        Postar(c[3].H, 0x100, new IntPtr(9), new IntPtr(1)); // Tab: o sistema so calcula ao sair do campo
+        if (c.Count != 6 || Reais(c[1]) != 0 || Reais(c[2]) != 0 || Reais(c[3]) != 0 || Reais(c[4]) != 0 || Reais(c[5]) != cheio || !c[4].Habilitado) { Preco("a tela do desconto nao esta como eu esperava"); return; }
+        // Ricardo, 27/12: o preco final fica sem centavos. Por isso entra o desconto em R$, nao em %.
+        decimal quero = Math.Round(cheio * (100 - d) / 100, 0, MidpointRounding.AwayFromZero);
+        if (quero <= 0 || quero >= cheio) return; // valor pequeno demais: arredondado, nao sobra desconto
+        Escreve(j, c[4], (cheio - quero).ToString("0.00", CultureInfo.InvariantCulture).Replace(".", ","));
+        Postar(c[4].H, 0x100, new IntPtr(9), new IntPtr(1)); // Tab: o preco final so muda ao sair do campo em R$ (visto em 27/12)
         Thread.Sleep(cfg.PausaMs);
-        decimal quero = cheio * (100 - d) / 100;
-        Espera(delegate { var f = Frente(); if (f != null && f.H != j.H) throw new ParadaException("Apareceu uma tela ao dar o desconto: " + Descreve(f)); return f != null && Math.Abs(Reais(c[5]) - quero) <= 1; }, "o preco com " + d + "% de desconto");
+        Espera(delegate { var f = Frente(); if (f != null && f.H != j.H) throw new ParadaException("Apareceu uma tela ao dar o desconto: " + Descreve(f)); return f != null && Reais(c[5]) == quero; }, "o preco final de R$ " + quero.ToString("0", CultureInfo.InvariantCulture) + " com o desconto");
         preco = Texto(c[5].H).Trim();
-        diz("Desconto da ultima compra: " + d + "%, preco final " + preco);
+        diz("Desconto da ultima compra: " + d + "%, arredondado: preco final " + preco);
     }
 
     void Preco(string motivo) { avisos.Add("PRECO: " + motivo); diz("PRECO: " + motivo + ". Fica gravado e nao vai ao cliente."); }
@@ -515,14 +517,16 @@ public class Robo
     // So e fechada em consulta, quando ja nao ha o que perder.
     void FechaOrcamentos(Janela moby)
     {
-        bool pediu = false;
+        bool pediu = false; var desde = DateTime.MaxValue;
         Espera(delegate
         {
             var f = Frente();
             if (f == null) return false;
             if (f.H == moby.H) return true;
             if (!Casa(f.Titulo, T_ORC)) throw new ParadaException("Tela que eu nao conheco ao fechar: " + Descreve(f));
-            if (!pediu && EmConsulta(f)) { pediu = true; Postar(f.H, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); }
+            if (!EmConsulta(f)) desde = DateTime.MaxValue; else if (desde == DateTime.MaxValue) desde = DateTime.Now;
+            // Espera a tela assentar: em 27/12, fechada assim que gravou, ela deu um erro de banco (cursor) e ficou aberta.
+            if (!pediu && desde != DateTime.MaxValue && (DateTime.Now - desde).TotalSeconds >= 2) { pediu = true; Postar(f.H, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); }
             return false;
         }, "a volta para o MobyPharma");
     }
