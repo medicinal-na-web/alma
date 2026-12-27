@@ -2,6 +2,7 @@
 // Nao envia nada. Etapas: inicio -> repete_pergunta (pediu o numero) -> repete_ativo (pediu o ativo)
 // -> repete_confirma (mostrou a formula) | repete_escolhe (mostrou a lista)
 // -> repete_opcoes (pediu ao robo mais de uma quantidade; espera a escolha) -> repete_escolha (repetiu a escolha e espera o sim).
+// repete_outra: o cliente disse que as fotos sao de formulas diferentes; espera o numero, o ativo ou a foto da outra.
 // 26/12 (Ricardo): sem o numero, acha pelo ativo e pelo tipo (especie). A varredura de 30 dias mostrou que so ~2% escrevem o numero.
 const LIBERADOS = ['4544']; // fim do telefone liberado para o teste (numero de teste do Ricardo)
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -118,10 +119,17 @@ function entendeEscolha(t, ops, escolhida) {
 function preparaFoto(foto) {
   const fs = (foto.formulas || []).slice(0, 9).map(f => {
     const m = String(f.requisicao || '').replace(/\s/g, '').match(/^(\d{5,7})(?:[-\/.](\d{1,2}))?$/);
-    return { requisicao: m ? +m[1] : null, serie: m && m[2] ? String(+m[2]) : null, completos: f.completos !== false, ativos: (f.ativos || []).slice(0, 30).map(a => ({ nome: String(a.nome || '').slice(0, 60), dose: String(a.dose || '').slice(0, 20), ts: termos(norm(a.nome)) })) };
+    return { imagens: f.imagens || [], requisicao: m ? +m[1] : null, serie: m && m[2] ? String(+m[2]) : null, completos: f.completos !== false, ativos: (f.ativos || []).slice(0, 30).map(a => ({ nome: String(a.nome || '').slice(0, 60), dose: String(a.dose || '').slice(0, 20), ts: termos(norm(a.nome)) })) };
   }).filter(f => f.requisicao || f.ativos.some(a => a.ts.length));
-  const vistas = new Set(); // duas fotos do mesmo rotulo
-  return fs.filter(f => { const k = f.requisicao ? `${f.requisicao}-${f.serie}` : f.ativos.map(a => a.nome + a.dose).join('|'); if (vistas.has(k)) return false; vistas.add(k); return true; });
+  const vistas = new Map(); // duas fotos do mesmo rotulo
+  return fs.filter(f => { const k = f.requisicao ? `${f.requisicao}-${f.serie}` : f.ativos.map(a => a.nome + a.dose).join('|'), v = vistas.get(k); if (v) { v.imagens = [...v.imagens, ...f.imagens]; return false; } vistas.set(k, f); return true; });
+}
+
+// "As fotos sao da mesma formula?" Devolve 'mesma', 'outra' ou null (nao respondeu isso).
+function respondeDuvida(t) {
+  if (/\bdiferentes?\b|\bnao (e|eh|sao|era) (a |o |as |os )?mesm|\boutr[ao]s? (formula|produto|remedio)|\b(e|eh|sao|era) outr[ao]s?\b|\b(dois|duas|2) (produtos?|formulas?|remedios?)\b/.test(t)) return 'outra';
+  if (/\b(mesm[ao]s?|igua(l|is))\b/.test(t)) return 'mesma';
+  return /^(nao|n)\b/.test(t) ? 'outra' : null;
 }
 
 const out = [];
@@ -161,7 +169,10 @@ for (const it of $input.all()) {
   if (etapa === 'repete_confirma' || etapa === 'repete_escolhe') {
     const sobra = muda.resto.split(/[^a-z0-9]+/).filter(Boolean);
     const soQuantidade = !muda.confuso && !/\b(outra|a|as) d[eao]s? *$/.test(t.slice(0, t.search(/\d/))) && sobra.every(w => PODE_SOBRAR.has(w) || (etapa === 'repete_escolhe' && /^([1-9]|numero|opcao|primeira|segunda)$/.test(w)));
-    if (DESVIO.test(muda.tem ? muda.resto : t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; }
+    const duvida = etapa === 'repete_confirma' && ((c.candidatos || [])[0] || {}).duvida && !DESVIO.test(t) ? respondeDuvida(t) : null;
+    if (duvida === 'outra') { r.acao = 'perguntar_outra'; r.escolhidas = c.candidatos; }
+    else if (duvida === 'mesma' && !muda.tem && !MUDA.test(t)) { r.acao = 'pronto_para_fila'; r.escolhidas = c.candidatos; }
+    else if (DESVIO.test(muda.tem ? muda.resto : t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; }
     else if (muda.tem ? soQuantidade === false : MUDA.test(t)) { r.acao = 'vendedor'; r.motivo = 'quer_mudar_formula'; }
     else if (etapa === 'repete_escolhe') {
       const cand = c.candidatos || [];
@@ -196,13 +207,28 @@ for (const it of $input.all()) {
   // No inicio, perguntar o preco faz parte do pedido: o orcamento responde.
   if (etapa !== 'inicio' && !c.foto && DESVIO.test(t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; r.sql = vazio; out.push({ json: r }); continue; }
   const num = String(c.texto_cliente || '').match(/(?<!\d)(\d{5,7})\s*[-\/. ]\s*(\d{1,2})(?!\d)/);
-  if (num) {
+  const soNumero = String(c.texto_cliente || '').match(/(?<!\d)(\d{5,7})(?!\d)/);
+  // Ja tinha uma formula na conversa e veio outra foto, numero ou ativo: as duas entram juntas na busca.
+  const lidas = c.foto ? preparaFoto(c.foto) : [], vistasAntes = etapa === 'repete_outra' ? c.candidatos || [] : c.anteriores || [];
+  if (vistasAntes.length) {
+    const n = num || soNumero, soEssa = /\b(deixa|(so|somente|apenas) (essa|ela|esta|a primeira)|(essa|ela) mesm[ao])\b/.test(t) && !MUDA.test(t), ts = soEssa ? [] : termos(t);
+    if (n) lidas.push({ imagens: [], requisicao: +n[1], serie: num ? String(+num[2]) : null, completos: true, ativos: [] });
+    else if (!lidas.length && ts.length) lidas.push({ falado: true, imagens: [], requisicao: null, serie: null, completos: false, ativos: ts.map(x => ({ nome: '', dose: '', ts: [x] })) });
+    if (!lidas.length && !c.foto) { // "deixa so essa mesmo"
+      if (soEssa) { r.acao = 'pronto_para_fila'; r.escolhidas = c.candidatos; r.sql = `SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND (${vistasAntes.map(e => `(r.NRRQU = ${+e.requisicao || 0} AND r.SERIER = '${String(e.serie).replace(/\D/g, '') || '0'}')`).join(' OR ')})`; }
+      else { r.acao = 'vendedor'; r.motivo = 'nao_disse_qual_a_outra'; r.sql = vazio; }
+      out.push({ json: r }); continue;
+    }
+    const ja = vistasAntes.slice(0, 4).map(e => ({ anterior: true, imagens: [], requisicao: +e.requisicao || 0, serie: String(e.serie), completos: true, ativos: [] }));
+    const novas = lidas.filter(f => !ja.some(e => e.requisicao === f.requisicao && (!f.serie || e.serie === f.serie)));
+    for (const f of lidas) if (!novas.includes(f)) ja.find(e => e.requisicao === f.requisicao && (!f.serie || e.serie === f.serie)).imagens = f.imagens.length ? f.imagens : [0];
+    lidas.splice(0, lidas.length, ...ja, ...novas);
+  } else if (num) {
     r.acao = 'busca_numero'; r.busca = { requisicao: +num[1], serie: String(+num[2]) };
     r.sql = `SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND r.NRRQU = ${+num[1]} AND r.SERIER = '${+num[2]}'`;
     out.push({ json: r }); continue;
   }
-  const soNumero = String(c.texto_cliente || '').match(/(?<!\d)(\d{5,7})(?!\d)/);
-  if (soNumero && etapa !== 'inicio') { // sem serie: busca todas as series da requisicao
+  if (soNumero && etapa !== 'inicio' && !vistasAntes.length) { // sem serie: busca todas as series da requisicao
     r.acao = 'busca_numero'; r.busca = { requisicao: +soNumero[1], serie: null };
     r.sql = `SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND r.NRRQU = ${+soNumero[1]}`;
     out.push({ json: r }); continue;
@@ -214,15 +240,23 @@ for (const it of $input.all()) {
   const tipo = tipos.length === 1 ? tipos[0] : null; // dois tipos na mesma frase: nao filtra
   const gml = t.match(/\b(\d{1,3})\s*(ml|g|gramas?)\b/);
   r.busca = { termos: ts, tipo, opcoes: muda.opcoes, quantidade: muda.quantidade, potes: muda.potes, unidade: muda.unidade, gml: gml ? +gml[1] : null, regra: tipo ? { esp: TIPOS[tipo].esp, uni: TIPOS[tipo].uni || null, naoUni: TIPOS[tipo].naoUni || null } : null };
-  const lidas = c.foto ? preparaFoto(c.foto) : [];
   if (lidas.length) {
     r.acao = 'busca_foto'; r.busca.foto = lidas;
+    // Toda foto tem de entrar na conta: as que nao mostraram formula viram pergunta (Ricardo, 27/12). Comprovante nao gera duvida.
+    const total = c.foto ? c.foto.total || 1 : 0, vistasImg = new Set(lidas.flatMap(f => f.imagens)), tipoImg = k => ((c.foto.imagens || []).find(i => i.imagem === k) || {}).tipo;
+    const resto = Array.from({ length: total }, (_, k) => k + 1).filter(k => !vistasImg.has(k)), comprovantes = resto.filter(k => tipoImg(k) === 'comprovante').length;
+    r.busca.fotos = { total, sem: total + vistasAntes.length > 1 ? resto.length - comprovantes : 0, comprovantes, segunda: !!c.segunda || etapa === 'repete_outra', juntou: vistasAntes.length > 0 };
+    if (vistasAntes.length) {
+      r.busca.termos = [];
+      const e = vistasAntes[0]; if (vistasAntes.length === 1 && !muda.tem) Object.assign(r.busca, { opcoes: e.opcoes || null, quantidade: e.quantidade || null, potes: e.potes || null, unidade: e.unidade || null });
+    }
     const nums = lidas.filter(f => f.requisicao), semNum = lidas.filter(f => !f.requisicao), q = [];
-    if (nums.length) q.push(`SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND (${nums.map(f => `(r.NRRQU = ${f.requisicao}${f.serie ? ` AND r.SERIER = '${f.serie}'` : ''})`).join(' OR ')})`);
+    const chaves = nums.map(f => `(r.NRRQU = ${f.requisicao}${f.serie ? ` AND r.SERIER = '${f.serie}'` : ''})`).join(' OR ');
+    if (nums.length) q.push(`SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND (${chaves})`);
     if (semNum.length) {
       // ate 3 nomes de cada formula bastam para trazer as parecidas; o resto confere na resposta
       const alvo = [...new Set(semNum.flatMap(f => f.ativos.filter(a => a.ts.length).slice(0, 3).flatMap(a => a.ts[0])))].slice(0, 24);
-      q.push(`SELECT FIRST 1500 ${cols} ${base} WHERE r.CDCLI = ${cliPed} AND r.CDFIL = 1 AND r.DTENTR >= DATEADD(-24 MONTH TO CURRENT_DATE)${nums.length ? ` AND r.NRRQU NOT IN (${nums.map(f => f.requisicao).join(',')})` : ''}
+      q.push(`SELECT FIRST 1500 ${cols} ${base} WHERE r.CDCLI = ${cliPed} AND r.CDFIL = 1 AND r.DTENTR >= DATEADD(-24 MONTH TO CURRENT_DATE)${nums.length ? ` AND NOT (${chaves})` : ''}
  AND EXISTS (SELECT 1 FROM FC12110 y LEFT JOIN FC03000 py ON py.CDPRO = y.CDPRO LEFT JOIN FC03000 qy ON qy.CDPRO = y.CDPRIN WHERE y.CDFIL = r.CDFIL AND y.NRRQU = r.NRRQU AND y.SERIER = r.SERIER AND y.TPCMP IN ('C', 'S') AND (${alvo.map(a => `UPPER(py.DESCR) CONTAINING '${a}' OR UPPER(qy.DESCR) CONTAINING '${a}'`).join(' OR ')}))
  ${ordem}`);
     }

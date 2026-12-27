@@ -83,27 +83,46 @@ function comparaFoto(f, lida) {
 }
 // Devolve as formulas achadas, na ordem da foto, e o que nao deu para resolver.
 function casaFoto(lidas, forms) {
-  const achei = [], falta = { dose: 0, numero: 0, historico: 0, outro: 0 };
-  for (const l of lidas) {
+  // Primeiro as que tem numero; o resultado sai na ordem da foto. "cortada" = foto parcial que combina com outra ja achada.
+  const por = new Map(), falta = { dose: 0, numero: 0, historico: 0, outro: 0 }, faltaImg = []; let cortada = 0;
+  for (const l of [...lidas].sort((a, b) => !a.requisicao - !b.requisicao)) {
+    const achei = [], antes = falta.dose + falta.numero + falta.historico + falta.outro; por.set(l, achei);
+    const anota = () => { if (falta.dose + falta.numero + falta.historico + falta.outro > antes) faltaImg.push(...l.imagens); };
     if (l.requisicao) {
       const todas = forms.filter(f => Number(f.requisicao) === l.requisicao && (!l.serie || f.serie === l.serie)), minhas = todas.filter(f => f.cliente === f.cliente_pedido);
-      if (!minhas.length) { falta[todas.length ? 'outro' : 'numero']++; continue; }
+      if (!minhas.length) { falta[todas.length ? 'outro' : 'numero']++; anota(); continue; }
       const p = minhas.map(f => ({ f, c: comparaFoto(f, l) })), mx = Math.max(...p.map(x => x.c.parte == null ? 1 : x.c.parte));
-      if (mx < 0.3) { falta.numero++; continue; } // quase nenhum ativo bate: numero lido errado
+      if (mx < 0.3) { falta.numero++; anota(); continue; } // quase nenhum ativo bate: numero lido errado
       achei.push(...p.filter(x => (x.c.parte == null ? 1 : x.c.parte) === mx).map(x => x.f));
     } else {
       const p = forms.filter(f => f.cliente === f.cliente_pedido).map(f => ({ f, c: comparaFoto(f, l) })).filter(x => x.c.parte >= 0.8 && (!l.completos || x.c.sobra <= 1));
       const iguais = p.filter(x => !x.c.doseOutra);
-      if (!iguais.length) { falta[p.length ? 'dose' : 'historico']++; continue; }
+      if (!iguais.length) { falta[p.length ? 'dose' : 'historico']++; anota(); continue; }
+      // o cliente disse o ativo da outra: nunca e a que ja foi mostrada, e as que combinam vao todas para ele escolher
+      if (l.falado) { const novas = iguais.map(x => x.f).filter(f => ![...por.values()].some(v => v.includes(f))).sort((a, b) => new Date(b.entrada) - new Date(a.entrada)).slice(0, 4); if (novas.length) achei.push(...novas); else { falta.historico++; anota(); } continue; }
+      const ja = iguais.find(x => [...por.values()].some(v => v.includes(x.f))); // outro lado do mesmo pote
+      if (ja) { achei.push(ja.f); if (!l.completos && !l.imagens.some(k => lidas.some(o => o !== l && o.imagens.includes(k)))) cortada++; continue; }
       const mx = Math.max(...iguais.map(x => x.c.parte - x.c.sobra / 100));
       achei.push(...iguais.filter(x => x.c.parte - x.c.sobra / 100 === mx).map(x => x.f).sort((a, b) => new Date(b.entrada) - new Date(a.entrada)));
     }
   }
-  return { achei: [...new Set(achei)], falta };
+  const boas = new Set(lidas.filter(l => por.get(l).length).flatMap(l => l.imagens));
+  return { achei: [...new Set(lidas.flatMap(l => por.get(l)))], falta, cortada, foraImg: faltaImg.filter(k => !boas.has(k)).length };
 }
 
 const T = {
   naoLeu: ['Não consegui ver a fórmula nessa foto. Me passa o número que vem no rótulo, algo como 123456-0? Se não tiver, o nome de um ativo da fórmula já me ajuda.', 'A foto chegou, mas não consegui identificar a fórmula nela. Me diz o número do rótulo (tipo 123456-0) ou o nome de algum ativo, que eu procuro por aqui.'],
+  naoLeuVarias: ['Olhei todas as fotos, mas não consegui ver a fórmula nelas. Me passa o número que vem no rótulo, algo como 123456-0? Se não tiver, o nome de um ativo já me ajuda.', 'As fotos chegaram, mas não consegui identificar a fórmula nelas. Me diz o número do rótulo (tipo 123456-0) ou o nome de algum ativo, que eu procuro por aqui.'],
+  viFotos: ['Vi as fotos aqui 😊', 'Olhei todas as fotos aqui 😊'],
+  mesmaFoto: [n => `Vi ${n} fotos e são da mesma fórmula 😊`, n => `Olhei ${n} fotos, é a mesma fórmula 😊`],
+  mesmaAntes: ['Vi essa foto também, é da mesma fórmula 😊', 'Olhei essa foto também e é a mesma fórmula 😊'],
+  variasFotos: ['Olhei as fotos e vi fórmulas diferentes 😊', 'Vi as fotos aqui, são fórmulas diferentes 😊'],
+  // Duvida entre as fotos: uma pergunta so, que o "sim" responde.
+  semVer: ['Só que em uma das fotos eu não consegui ver a fórmula.', 'Mas uma das fotos eu não consegui ler direito.'],
+  semAchar: ['Só que uma das fotos mostra algo que eu não encontrei igual nos seus pedidos.', 'Mas o que aparece em uma das fotos eu não encontrei igual nos seus pedidos.'],
+  semTudo: ['Só que em uma das fotos a fórmula aparece cortada.', 'Mas uma das fotos mostra só uma parte da fórmula.'],
+  eMesma: ['As fotos são todas dessa mesma fórmula? Se forem, já preparo o orçamento dela.', 'É a mesma fórmula em todas as fotos? Se for, preparo o orçamento dela.'],
+  outra: ['Certo, são fórmulas diferentes então! Me manda o número do rótulo da outra, ou uma foto mais de perto dele, que eu procuro.', 'Entendi, tem outra fórmula também! Me passa o número que vem no rótulo dela ou o nome de um ativo, que eu procuro aqui.'],
   viFoto: ['Vi a foto aqui 😊', 'Recebi a foto 😊', 'Olhei a foto aqui 😊'],
   faltouFoto: ['As outras da foto eu não encontrei iguais nos seus pedidos.', 'O restante da foto não apareceu igual nos seus pedidos anteriores.'],
   opcoes: [(f, l) => `Posso preparar estas opções pra você comparar:\n${l}\nA fórmula é a mesma em todas: ${ativos(f)}.${aviso(f)} Confirma pra mim?`, (f, l) => `Então ficam estas opções:\n${l}\nOs ativos e as doses são os mesmos: ${ativos(f)}.${aviso(f)} Posso preparar assim?`],
@@ -145,7 +164,8 @@ for (const it of $('Entende a mensagem').all()) {
 
   if (c.acao === 'perguntar_numero') { r.resposta = pick(T.pergunta); r.etapa_depois = 'repete_pergunta'; }
   else if (c.acao === 'perguntar_ativo') { r.resposta = pick(T.ativo); r.etapa_depois = 'repete_ativo'; }
-  else if (c.acao === 'perguntar_foto') { r.resposta = pick(T.naoLeu); r.etapa_depois = 'repete_ativo'; }
+  else if (c.acao === 'perguntar_foto') { r.resposta = pick(c.foto && c.foto.total > 1 ? T.naoLeuVarias : T.naoLeu); r.etapa_depois = 'repete_ativo'; }
+  else if (c.acao === 'perguntar_outra') { r.candidatos = (c.escolhidas || []).map(e => ({ ...e, duvida: false })); r.resposta = pick(T.outra); r.etapa_depois = 'repete_outra'; }
   else if (c.acao === 'vendedor') paraVendedor(c.motivo);
   else if (['perguntar_escolha', 'confirmar_escolha', 'escolha_confirmada'].includes(c.acao)) {
     const cd = c.escolhidas[0], ops = cd.opcoes;
@@ -165,17 +185,19 @@ for (const it of $('Entende a mensagem').all()) {
   else if (c.acao === 'busca_numero' || ['busca_ativo', 'busca_lista', 'busca_ultimo', 'busca_tipo', 'busca_foto'].includes(c.acao)) {
     const outro = forms.filter(f => f.cliente !== f.cliente_pedido);
     forms = forms.filter(f => f.cliente === f.cliente_pedido);
-    const b = c.busca || {}; let faltou = 0;
+    const b = c.busca || {}, ft = b.fotos || { total: 1, sem: 0 }; let faltou = 0, lido = null;
     if (c.acao === 'busca_foto') {
-      const x = casaFoto(b.foto, [...forms, ...outro]); forms = x.achei; r.foto = { lidas: b.foto.length, ...x.falta };
+      const x = lido = casaFoto(b.foto, [...forms, ...outro]); forms = x.achei; r.foto = { lidas: b.foto.length, ...x.falta, total: ft.total, sem: ft.sem, cortada: x.cortada };
       faltou = x.falta.dose + x.falta.numero + x.falta.historico + x.falta.outro;
+      // ja perguntou uma vez pela outra formula e ela nao apareceu: nao insiste
+      if (ft.segunda && (faltou || ft.sem)) { paraVendedor('segunda_formula_nao_achada'); out.push({ json: r }); continue; }
       // o cliente escreveu qual quer ("so a de rhodiola"): fica ela
       if (forms.length > 1 && (b.termos || []).length) { const mx = Math.max(...forms.map(f => quantosTermos(f, b.termos))); if (mx) { forms = forms.filter(f => quantosTermos(f, b.termos) === mx); faltou = 0; } }
       if (!forms.length) {
         if (x.falta.dose) paraVendedor('foto_dose_diferente');
         else if (x.falta.outro) paraVendedor('requisicao_de_outro_cliente');
         else if (x.falta.historico || c.etapa === 'repete_ativo') paraVendedor('foto_nao_achou_formula');
-        else { r.acao = 'perguntar_foto'; r.motivo = 'numero_da_foto_nao_achado'; r.resposta = pick(T.naoLeu); r.etapa_depois = 'repete_ativo'; }
+        else { r.acao = 'perguntar_foto'; r.motivo = 'numero_da_foto_nao_achado'; r.resposta = pick(ft.total > 1 ? T.naoLeuVarias : T.naoLeu); r.etapa_depois = 'repete_ativo'; }
         out.push({ json: r }); continue;
       }
     }
@@ -218,8 +240,17 @@ for (const it of $('Entende a mensagem').all()) {
       if (forms.length === 1) { r.resposta = r.tipo_usado === false ? pick(T.outroTipo)(NOME_TIPO[b.tipo], descreve(forms[0])) : pick(T.achou)(forms[0]); r.etapa_depois = 'repete_confirma'; }
       else { r.resposta = (r.tipo_usado === false ? `${NOME_TIPO[b.tipo]} eu não encontrei. ` : '') + pick(T.lista)(forms.map((f, k) => `${k + 1}. ${curta(f)}`).join('\n')); r.etapa_depois = 'repete_escolhe'; }
       if (c.acao === 'busca_foto' && /^repete_/.test(r.etapa_depois)) {
-        r.resposta = `${pick(T.viFoto)} ${r.resposta}`;
-        if (faltou) r.resposta = r.etapa_depois === 'repete_escolhe' ? r.resposta.replace(/\n(?=[^\n]*$)/, `\n${pick(T.faltouFoto)} `) : `${r.resposta} ${pick(T.faltouFoto)}`;
+        const porque = !(ft.total > 1 || ft.juntou) || !lido ? null : ft.sem ? T.semVer : lido.foraImg ? T.semAchar : lido.cortada ? T.semTudo : null;
+        const abre = ft.juntou && lido.achei.length === 1 && !porque && ft.total ? pick(T.mesmaAntes) : ft.juntou && forms.length > 1 ? '' : ft.total > 1 ? (forms.length > 1 && lido.achei.length > 1 && b.foto.length > 1 ? pick(T.variasFotos) : lido.achei.length === 1 && !porque && !ft.comprovantes && !faltou ? pick(T.mesmaFoto)(ft.total === 2 ? 'as duas' : `as ${ft.total}`) : pick(T.viFotos)) : ft.total ? pick(T.viFoto) : '';
+        if (porque && r.etapa_depois === 'repete_confirma') {
+          const cd = r.candidatos[0], f = m1 ? mudada(forms[0], m1) : forms[0]; cd.duvida = true;
+          const o = cd.opcoes ? `Achei esta fórmula: ${ativos(f)}. Seriam estas opções:\n${numeradas(cd.opcoes)}\n` : `Achei esta: ${descreve(f)}.`;
+          r.resposta = `${abre} ${o}${cd.opcoes ? aviso(f).trim() : aviso(f)} ${pick(porque)} ${pick(T.eMesma)}`.replace('\n ', '\n');
+        } else {
+          r.resposta = `${abre} ${r.resposta}`.trim();
+          const nota = porque ? pick(porque) : faltou ? pick(T.faltouFoto) : '';
+          if (nota) r.resposta = r.etapa_depois === 'repete_escolhe' ? r.resposta.replace(/\n(?=[^\n]*$)/, `\n${nota} `) : `${r.resposta} ${nota}`;
+        }
       }
     }
   } else if (c.acao === 'pronto_para_fila' || c.acao === 'confirmar_mudanca') {

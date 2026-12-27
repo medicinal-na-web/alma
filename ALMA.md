@@ -324,6 +324,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
 | 24/12 | Criar um robô sem IA que repete fórmulas no MobyPharma (`robo-repeticao/`); ainda não está em uso | volume alto demais para operar a tela com IA |
 | 27/12 | A MONAREPETE lê a foto do rótulo, orçamento ou receita (Claude), mostra a fórmula achada e só passa ao robô depois do "sim" do cliente; por enquanto só no número de teste | cerca de metade dos pedidos de repetição vem por foto, PDF ou orçamento anterior |
+| 27/12 | Toda foto é lida, e todas juntas, antes de responder (até 8). Fotos da mesma fórmula viram uma só; fórmulas diferentes vão em lista; na dúvida ela pergunta se é a mesma. Por enquanto só no número de teste | pedido do Ricardo (13h14): criar o contexto antes de responder e confirmar se são dois produtos |
 
 ---
 
