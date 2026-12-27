@@ -176,7 +176,7 @@ Rotina pedida pelo Ricardo em 27/12. `.\robo.ps1 aprovar -Pedido <n> -Orcamento 
 Ordem das telas, vista em 27/12 às 14h05 na aprovação real do 246255 (autorizada pelo Ricardo só para esse caso), feita à mão pelo teclado: Aprovar Orc. → fórmula na janela "Receitas" (não na "Orçamentos") → OK → Funcionário Recepção → Dados Corretos? → Q.S.P.? → Volume-Base → Embalagem → Condições de Pagamento → Acréscimo e Desconto → Retirada → orçamentos pendentes → Imprime Ficha de Pesagem? → Imprime Requisição?
 
 - Só a retirada muda. O sistema recusa data anterior à de hoje, e a que vem preenchida é a do orçamento.
-- **O valor só vale ao sair do campo.** O robô sai do campo com Tab e confere de novo antes do OK.
+- **O valor só vale ao sair do campo** (causa provável, falta provar). Na aprovação à mão a hora 16:00 foi escrita e o OK apertado sem sair do campo: o banco ficou com a data certa e a hora antiga, 12:22. O robô sai do campo com Tab e confere de novo antes do OK. Conferir sempre `DTRET` e `HRRET` no banco depois; em 27/12 a cópia demorou entre 17 e 43 minutos para mostrar a requisição.
 - "O(s) orçamento(s) abaixo estão pendentes": `Incluir Próximo` abriria a aprovação de outro orçamento. O robô responde Cancelar e aprova um por vez.
 - Impressão da ficha de pesagem e da requisição: sempre Não (Ricardo, 27/12).
 - Se o preço final for diferente do valor pago, se o orçamento não estiver disponível no pedido, se a data for passada ou domingo, ou se aparecer tela desconhecida, para.
