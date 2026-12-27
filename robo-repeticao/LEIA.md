@@ -87,7 +87,9 @@ Rotina pedida pelo Ricardo em 27/12: gravar um orçamento por quantidade, mandar
 
 Como ele acerta a linha: o Windows não lê a lista "Itens do Pedido", mas Ctrl+C copia a linha marcada com os títulos das colunas. O robô lê a lista inteira, confere que `-Cancelar` e `-Ficam` juntos são todos os disponíveis (se houver outro, para), marca a linha, confere o número antes e depois de abrir o menu, lê o menu e só então escolhe "Cancelado". Depois lê a linha de novo para ver se a situação mudou. O `enviar.ps1` só envia se a mensagem tiver exatamente os escolhidos e o total deles.
 
-**Ensaio real em 27/12 às 11h06, no pedido de teste do Ricardo, sem cancelar:** entre 8 orçamentos achou o 246259 e chegou em "Cancelado"; 21 segundos com abrir e liberar o CRM. Falta provar, com autorização: se cancelar vale na hora ou precisa de Salvar, se aparece alguma pergunta e se dá para voltar a "Disponível". A Mônica ainda não mostra as opções nem entende a escolha, e a fila ainda não tem a tarefa "escolher".
+**Ensaio real em 27/12 às 11h06, no pedido de teste do Ricardo, sem cancelar:** entre 8 orçamentos achou o 246259 e chegou em "Cancelado"; 21 segundos com abrir e liberar o CRM.
+
+**Valendo em 27/12 às 11h57, com autorização do Ricardo para esse caso:** o 246259 foi cancelado e saiu da mensagem do CRM, sem Salvar e sem nenhuma pergunta. Os 7 que ficaram (R$ 1.115,70) foram reenviados e entregues no número dele; cerca de 65 segundos somando as duas partes. Ainda não se sabe se dá para voltar a "Disponível". A Mônica ainda não mostra as opções nem entende a escolha, e a fila ainda não tem a tarefa "escolher".
 
 ## Uso
 
