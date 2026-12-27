@@ -15,4 +15,4 @@ Pedido do Ricardo em 27/12/2026, 13:51. **Nada disso grava ou envia.** O robô a
 
 ## Tela (27/12, 13:57, olhada no pedido de teste, sem aprovar)
 
-"Aprovar Orc." com o orçamento selecionado abre a mesma tela de Receitas da repetição, em modo Requisição ("Inclusão Via Orçamento"), com o número do orçamento e tudo preenchido. O campo Retirada vem com a data do orçamento, que pode já ter passado. Cancelar e responder Sim a "Dados não gravados. Confirma cancelamento?" volta sem aprovar. As telas depois do OK ainda não foram vistas.
+"Aprovar Orc." com o orçamento selecionado abre a mesma tela de Receitas da repetição, em modo Requisição ("Inclusão Via Orçamento"), com o número do orçamento e tudo preenchido. O campo Retirada vem com a data do orçamento, que pode já ter passado. Cancelar e responder Sim a "Dados não gravados. Confirma cancelamento?" volta sem aprovar. As telas seguintes estão em `robo-repeticao/LEIA.md`, "Aprovar o orçamento pago".

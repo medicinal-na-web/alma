@@ -168,3 +168,17 @@ O robô recusa gravar duas vezes a mesma requisição no mesmo pedido. Nesse tes
 Para guardar a chave, colar com o botão direito ou Ctrl+V; chave com menos de 8 caracteres é recusada (em 25/12 o Ctrl+V tinha guardado um caractere só).
 
 **Falta:** atendimento Novo ou de outro vendedor, queda de login, usuário próprio.
+
+## Aprovar o orçamento pago (vira requisição)
+
+Rotina pedida pelo Ricardo em 27/12. `.\robo.ps1 aprovar -Pedido <n> -Orcamento <n> -Cliente <n> -Valor 12.00 -Retirada "29/12/2026 16:00"` ensaia: vai até "Dados corretos?", responde Não e cancela. Com `-Valendo` aprova, depois de digitar APROVAR. A data e a hora vêm do cálculo em `n8n/confirmacao/`.
+
+Ordem das telas, vista em 27/12 às 14h05 na aprovação real do 246255 (autorizada pelo Ricardo só para esse caso), feita à mão pelo teclado: Aprovar Orc. → fórmula na janela "Receitas" (não na "Orçamentos") → OK → Funcionário Recepção → Dados Corretos? → Q.S.P.? → Volume-Base → Embalagem → Condições de Pagamento → Acréscimo e Desconto → Retirada → orçamentos pendentes → Imprime Ficha de Pesagem? → Imprime Requisição?
+
+- Só a retirada muda. O sistema recusa data anterior à de hoje, e a que vem preenchida é a do orçamento.
+- **O valor só vale ao sair do campo.** O robô sai do campo com Tab e confere de novo antes do OK.
+- "O(s) orçamento(s) abaixo estão pendentes": `Incluir Próximo` abriria a aprovação de outro orçamento. O robô responde Cancelar e aprova um por vez.
+- Impressão da ficha de pesagem e da requisição: sempre Não (Ricardo, 27/12).
+- Se o preço final for diferente do valor pago, se o orçamento não estiver disponível no pedido, se a data for passada ou domingo, ou se aparecer tela desconhecida, para.
+- Depois de um cancelamento o "Aprovar Orc." fica apagado: é preciso reabrir o pedido pelo CRM (`crm.ps1`). Não se sabe ainda se acontece também depois de aprovar.
+- Testado só em telas de mentira (15 casos). Falta: ensaio no 208, uma aprovação real pelo robô (cada uma precisa de ok) e a ligação com a fila.

@@ -7,7 +7,7 @@ mcs -langversion:5 -main:Junto -r:System.Windows.Forms -r:System.Drawing -out:$T
 caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex) [registro.csv] [capsulas,potes,original ou -] [serie:qsp,...  C no fim = controlada] [desconto/precoantes]
   [[ $1 =~ $SO ]] || return
   local d=$T/$1; mkdir -p $d; [ -n "$9" ] && cp "$9" $d/registro.csv
-  local prog=Roda.exe; if [[ $3 == escolh* ]]; then prog="Junto.exe $2 Z:$d/tela.log"; else $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & sleep 3; fi
+  local prog=Roda.exe; if [[ $3 == escolh* || $3 == aprov* ]]; then prog="Junto.exe $2 Z:$d/tela.log"; else $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & sleep 3; fi
   timeout 150 $W $T/$prog "Z:$d" $3 $4 $5 ${10:--} ${11:-${12:+0:N}} ${12} </dev/null >$d/saida.txt 2>/dev/null; local rc=$?
   touch $d/tela.log $d/registro.csv; cat $d/saida.txt $d/tela.log $d/registro.csv >$d/tudo
   if [ $rc = $6 ] && grep -qE "$7" $d/tudo && ! grep -qE "$8" $d/tudo; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/tudo; falhas=1; fi
@@ -98,4 +98,21 @@ caso escolhalinha escolhalinha escolhervalendo 246254 246258,246253,246260 1 'a 
 caso escolhamenu escolhamenu escolhervalendo 246254 246258,246253,246260 1 'nao e o que eu conheco: excluir' 'MENU|CANCELADO;'
 caso escolhaaviso escolhaaviso escolhervalendo 246254 246258,246253,246260 1 'Apareceu uma tela ao cancelar|nao andou|Esperei' 'CANCELADO;|ESCOLHA;'
 caso escolhanaomuda escolhanaomuda escolhervalendo 246254,246258 246253,246260 1 'ficar Cancelado' 'em 246258|CANCELADO;|ESCOLHA;'
+D=$(date -d '+2 days' +%u); [ $D = 7 ] && D=$(date -d '+3 days' +%d/%m/%Y) || D=$(date -d '+2 days' +%d/%m/%Y)
+printf "x;10717815;246258;0;APROVANDO;246258;1;\n" >$T/aprovado.csv
+caso aprovaensaio aprova aprovar 246258 1200 0 'Nada foi aprovado' 'COMECOU|PAREI|APROVADO;'
+caso aprovavale aprova aprovarvalendo 246258 1200 0 "RETIRADA=$D 16:00" 'PAREI|Atenção!=Incluir|Pesagem=Sim|Requisição=Sim'
+caso aprovaregistra aprova aprovarvalendo 246258 1200 0 '246258;0;APROVADO;246258;' 'PAREI|Componente=N'
+caso aprovanaoqsp aprovanaoqsp aprovarvalendo 246258 1200 0 'Componente=N' 'PAREI'
+caso aprovaunico aprovaunico aprovarvalendo 246258 1200 0 'APROVADO;' 'PAREI'
+caso aprovacapacidade aprovacapacidade aprovarvalendo 246258 1200 0 'CAPACIDADE DE ENTREGA: segui' 'PAREI|Atenção!=N'
+caso aprovavalorerrado aprova aprovarvalendo 246258 1100 1 'vale 1200.00 e eu esperava' 'APROVAR|COMECOU'
+caso aprovapreco aprovapreco aprovarvalendo 246258 1200 1 'e o cliente pagou 1.200,00' 'RETIRADA=|APROVADO;'
+caso aprovaforadopedido aprova aprovarvalendo 246299 1200 1 'nao esta neste pedido' 'APROVAR'
+caso aprovaontem aprova aprovarontem 246258 1200 1 'Data de retirada invalida' 'APROVAR'
+caso aprovadenovo aprova aprovarvalendo 246258 1200 1 'Nao repito' 'APROVAR' $T/aprovado.csv
+caso aprovaoutro aprovaoutro aprovarvalendo 246258 1200 1 'a formula do orcamento 246258' 'func=|COMECOU'
+caso aprovacliente aprovacliente aprovarvalendo 246258 1200 1 'nao e do cliente' 'func=|COMECOU'
+caso aprovadatarecusada aprovadatarecusada aprovarvalendo 246258 1200 1 'ao escrever .* na retirada' 'RETIRADA=|APROVADO;'
+caso aprovaerro aprovaerro aprovarvalendo 246258 1200 1 'pode ja ter virado requisicao' 'APROVADO;|Pesagem='
 echo "pasta: $T"; exit $falhas

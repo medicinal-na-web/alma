@@ -47,13 +47,37 @@ class Falso {
         B(moby, "&Nova Fórmula", 5, 200, delegate { moby.BeginInvoke((Action)Nova); });
         B(moby, "Encaminhar CRM", 200, 200, delegate { L("ENCAMINHOU"); });
         if (cen == "orcaberta") moby.Shown += delegate { var o = J("FórmulaCerta - Orçamentos 6.0.1148", 700, 300); B(o, "&OK", 5, 5, null).Enabled = B(o, "&Cancelar", 200, 5, null).Enabled = false; o.FormClosed += delegate { L("fechou a que sobrou"); }; o.Show(); };
-        if (cen.StartsWith("escolha")) {
+        if (cen.StartsWith("aprova")) B(moby, "Aprovar Orc.", 400, 200, delegate { L("APROVAR"); moby.BeginInvoke((Action)Aprova); });
+        if (cen.StartsWith("escolha") || cen.StartsWith("aprova")) {
             moby.Controls.Add(new Panel { Left = 5, Top = 250, Width = 700, Height = 190 }); // outra lista, maior, que nao e a de orcamentos
             var g = new Grade { cen = cen, L = L, Left = 5, Top = 90, Width = 600, Height = 100, aviso = delegate { D("Aviso", "Motivo do cancelamento", "OK"); } }; moby.Controls.Add(g);
             if (cen == "escolhajacancelado") g.linhas[0][1] = "Cancelado";
         }
         Application.Run(moby);
     }
+    // Aprovacao, na ordem vista em 27/12: funcionario, Dados Corretos?, Q.S.P., volume, embalagem, pagamento, preco, retirada, pendentes, impressao.
+    static void Aprova() {
+        var r = J("FórmulaCerta - Receitas 6.0.1148", 800, 450); bool dentro = true;
+        E(r, cen == "aprovaoutro" ? "999999" : "246258", 5, 5, false); E(r, cen == "aprovacliente" ? "77" : "53", 5, 40, true);
+        var x = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 140, Checked = cen != "aprovanaoqsp" }; r.Controls.Add(x);
+        B(r, "&OK", 600, 5, delegate { r.BeginInvoke((Action)delegate {
+            var f = J("Funcionário Recepção", 420, 200); E(f, "1", 5, 5, true); var c = E(f, "5040", 80, 5, true); B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text);
+            if (D("Confirmação", "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
+            L("COMECOU"); D("Componente", "", "&Sim", "&Não", "Cancelar"); D("Volume-Base 20,00 G", "20,00", "&Ok", "&Cancelar"); D("Embalagem", "536", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
+            var p = J("Acréscimo e Desconto", 420, 300); E(p, "R$1200,00", 200, 5, false).Width = 90; E(p, cen == "aprovapreco" ? "R$1100,00" : "R$1200,00", 200, 120, false).Width = 90; B(p, "&OK", 5, 180, delegate { p.Close(); }); B(p, "&Cancelar", 200, 180, null); p.ShowDialog();
+            var t = J("Retirada", 420, 220); var d = Mascara(t, "25/12/2026", 5); var h = Mascara(t, "12:22", 40); string data = d.Text, hora = h.Text; // o valor so vale ao sair do campo
+            d.Leave += delegate { data = d.Text; if (cen == "aprovadatarecusada") D("Atenção!", "Data de retirada deve ser maior ou igual a data de entrada!", "OK"); }; h.Leave += delegate { hora = h.Text; };
+            B(t, "&OK", 5, 100, delegate { t.Close(); }); B(t, "&Cancelar", 200, 100, null); t.FormClosing += delegate { L("RETIRADA=" + data + " " + hora); }; t.ShowDialog();
+            if (cen == "aprovacapacidade") D("Atenção!", "Capacidade de entrega em 01/02/2027 (Segunda) esgotada! Continua?", "&Sim", "&Não");
+            if (cen != "aprovaunico") D("Atenção!", "", "Incluir Próximo", "&Cancelar"); if (cen == "aprovaerro") D("Erro", "Falha ao gravar", "OK");
+            D("Ficha de Pesagem", "", "&Sim", "&Não"); D("Requisição", "", "&Sim", "&Não"); dentro = false; r.Close(); }); });
+        B(r, "&Cancelar", 600, 40, delegate { r.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("DESCARTOU"); dentro = false; r.Close(); } }); });
+        r.FormClosing += (o, e) => { e.Cancel = dentro; }; r.ShowDialog();
+    }
+    static TextBox Mascara(Form f, string t, int y) { // digita por cima, pulando a barra, como o campo real
+        var b = E(f, t, 100, y, true); b.Width = 90;
+        b.KeyPress += (o, e) => { e.Handled = true; if (!char.IsDigit(e.KeyChar)) return; int i = b.SelectionStart; while (i < b.Text.Length && !char.IsDigit(b.Text[i])) i++; if (i >= b.Text.Length) return; b.Text = b.Text.Substring(0, i) + e.KeyChar + b.Text.Substring(i + 1); b.SelectionStart = i + 1; };
+        return b; }
     static void Nova() {
         if (cen == "outrapergunta") D("Aviso", "Apagar tudo?", "&Sim", "&Não");
         if (cen == "ia") D("Atenção", "Inteligência Artificial lendo a receita. Deseja efetuar a inclusão manual?", "&Sim", "&Não");
