@@ -49,7 +49,26 @@ const oQueMuda = (f, m) => [m.quantidade ? `${medida(mudada(f, m))} em vez de ${
 // O Formula Certa refaz as capsulas por dose no orcamento novo (3 viraram 2 em 26/12): nao prometer o numero.
 const aviso = f => emDoses(f) ? ' No orçamento novo, o número de cápsulas em cada dose pode variar, mas a dose é a mesma.' : '';
 
+// Mais de uma quantidade: tira as repetidas e guarda a quantidade de verdade de cada opcao, para entender a escolha depois.
+function montaOpcoes(f, ops, unidade) {
+  const l = [];
+  for (const o of ops) {
+    const m = mudanca(f, { ...o, unidade }) || {}; if (m.motivo) return m;
+    const g = mudada(f, m), v = { quantidade: m.quantidade || null, potes: m.potes || null, q: quanto(g), p: g.potes, t: emDoses(g) ? quanto(g) * g.contem : null, nome: tamanho(g) };
+    if (!l.some(x => x.nome === v.nome)) l.push(v);
+  }
+  return { opcoes: l };
+}
+const numeradas = ops => ops.map((o, k) => `${k + 1}. ${o.nome}`).join('\n');
+const ativos = f => descreve({ ...f, retirada: null }).slice(tamanho(f).length + 2);
+
 const T = {
+  opcoes: [(f, l) => `Posso preparar estas opções pra você comparar:\n${l}\nA fórmula é a mesma em todas: ${ativos(f)}.${aviso(f)} Confirma pra mim?`, (f, l) => `Então ficam estas opções:\n${l}\nOs ativos e as doses são os mesmos: ${ativos(f)}.${aviso(f)} Posso preparar assim?`],
+  filaOpcoes: ['Perfeito! Vou preparar um orçamento de cada opção e te envio por aqui, pra você comparar e escolher 😊', 'Combinado! Preparo os orçamentos das opções e te mando aqui mesmo. Aí é só me dizer qual você prefere 😊'],
+  qualOpcao: [l => `Só pra eu não errar, qual destas opções você prefere?\n${l}`, l => `Me confirma qual delas você quer?\n${l}`],
+  escolheu: [n => `Então é a opção de ${n}, certo? Deixo só ela no seu pedido.`, n => `Anotado, a opção de ${n}. Posso deixar só ela no seu pedido?`],
+  escolheuVarias: [n => `Então ficam as opções de ${n}, certo?`, n => `Anotado, as opções de ${n}. Posso deixar assim no seu pedido?`],
+  escolhida: ['Perfeito! Vou deixar o pedido do jeito que você escolheu e te envio o orçamento atualizado por aqui 😊', 'Combinado! Atualizo o seu pedido com a sua escolha e te mando o orçamento aqui mesmo 😊'],
   mudou: [(f, m) => `Fica assim: ${descreve(mudada(f, m))}. Ou seja, ${oQueMuda(f, m)}, com os mesmos ativos e as mesmas doses.${aviso(f)} Posso preparar desse jeito?`, (f, m) => `Então fica com ${oQueMuda(f, m)}: ${descreve(mudada(f, m))}. Os ativos e as doses continuam iguais.${aviso(f)} Confirma pra mim?`],
   pergunta: [
     'Claro! Qual fórmula você quer repetir? Se tiver a embalagem aí, me passa o número que vem no rótulo, algo como 123456-0.',
@@ -84,6 +103,21 @@ for (const it of $('Entende a mensagem').all()) {
   if (c.acao === 'perguntar_numero') { r.resposta = pick(T.pergunta); r.etapa_depois = 'repete_pergunta'; }
   else if (c.acao === 'perguntar_ativo') { r.resposta = pick(T.ativo); r.etapa_depois = 'repete_ativo'; }
   else if (c.acao === 'vendedor') paraVendedor(c.motivo);
+  else if (['perguntar_escolha', 'confirmar_escolha', 'escolha_confirmada'].includes(c.acao)) {
+    const cd = c.escolhidas[0], ops = cd.opcoes;
+    r.candidatos = [{ requisicao: cd.requisicao, serie: cd.serie, opcoes: ops, perguntou: cd.perguntou || false }];
+    const nome = (c.indices || []).map(k => ops[k].nome).join(' e de ');
+    if (forms.length !== 1 || forms[0].cliente !== forms[0].cliente_pedido) { r.candidatos = []; paraVendedor('formula_nao_encontrada_na_conferencia'); }
+    else if (c.acao === 'perguntar_escolha' && cd.perguntou) { r.candidatos = []; paraVendedor('escolha_nao_entendida'); } // pergunta uma vez so
+    else if (c.acao === 'perguntar_escolha') { r.candidatos[0].perguntou = true; r.resposta = pick(T.qualOpcao)(numeradas(ops)); r.etapa_depois = 'repete_opcoes'; }
+    else if (c.acao === 'confirmar_escolha') { r.candidatos[0].escolhida = c.indices; r.resposta = pick(c.indices.length > 1 ? T.escolheuVarias : T.escolheu)(nome); r.etapa_depois = 'repete_escolha'; }
+    else {
+      r.resposta = pick(T.escolhida); r.etapa_depois = 'transferir_usuario_robo_em_atendimento';
+      const ed = k => ({ quantidade: ops[k].quantidade || '', potes: ops[k].potes || '' }), sai = ops.map((_, k) => k).filter(k => !c.indices.includes(k));
+      // Para a tarefa "escolher" do robo (escolher.ps1). Por enquanto so fica anotado: a fila ainda nao recebe.
+      r.escolha = { pedido: c.pedido, requisicao: String(cd.requisicao), serie: cd.serie, ficam: c.indices.map(ed), saem: sai.map(ed) };
+    }
+  }
   else if (c.acao === 'busca_numero' || ['busca_ativo', 'busca_lista', 'busca_ultimo', 'busca_tipo'].includes(c.acao)) {
     const outro = forms.filter(f => f.cliente !== f.cliente_pedido);
     forms = forms.filter(f => f.cliente === f.cliente_pedido);
@@ -113,9 +147,13 @@ for (const it of $('Entende a mensagem').all()) {
       // disse so o tipo: primeiro as especies que batem, depois as 5 e 6 que podem ser
       if (c.acao === 'busca_tipo' && b.regra) forms = [...forms.filter(f => b.regra.esp.includes(f.especie)), ...forms.filter(f => !b.regra.esp.includes(f.especie))];
       r.achadas = forms.length; forms = forms.slice(0, c.acao === 'busca_ultimo' ? 9 : 4); // o ultimo pedido aparece inteiro
-      r.candidatos = forms.map(f => ({ requisicao: f.requisicao, serie: f.serie, descricao: descreve(f), controlado: f.controlado, sem_cadastro: f.sem_cadastro, quantidade: b.quantidade || null, potes: b.potes || null, unidade: b.unidade || null }));
-      const m1 = forms.length === 1 ? mudanca(forms[0], b) : null;
-      if (m1 && m1.motivo) { r.candidatos = []; paraVendedor(m1.motivo); }
+      r.candidatos = forms.map(f => ({ requisicao: f.requisicao, serie: f.serie, descricao: descreve(f), controlado: f.controlado, sem_cadastro: f.sem_cadastro, opcoes: b.opcoes || null, quantidade: b.quantidade || null, potes: b.potes || null, unidade: b.unidade || null }));
+      const op1 = forms.length === 1 && b.opcoes ? montaOpcoes(forms[0], b.opcoes, b.unidade) : null;
+      const m1 = forms.length === 1 ? (op1 && op1.opcoes && op1.opcoes.length === 1 ? mudanca(forms[0], op1.opcoes[0]) : op1 && op1.motivo ? op1 : mudanca(forms[0], b)) : null;
+      if (op1) r.candidatos[0] = { ...r.candidatos[0], opcoes: op1.opcoes && op1.opcoes.length > 1 ? op1.opcoes : null, ...(m1 && !m1.motivo ? m1 : {}) };
+      if (op1 && op1.opcoes && op1.opcoes.length > 1 && r.tipo_usado !== false) { r.resposta = `Achei a sua fórmula! ${pick(T.opcoes)(forms[0], numeradas(op1.opcoes))}`; r.etapa_depois = 'repete_confirma'; }
+      else if (op1 && r.tipo_usado === false) { r.candidatos = []; paraVendedor('quer_outro_formato'); }
+      else if (m1 && m1.motivo) { r.candidatos = []; paraVendedor(m1.motivo); }
       else if (m1 && r.tipo_usado !== false) { r.resposta = `Achei a sua fórmula! ${pick(T.mudou)(forms[0], m1)}`; r.etapa_depois = 'repete_confirma'; }
       else if (m1) { r.candidatos = []; paraVendedor('quer_outro_formato'); }
       else
@@ -124,12 +162,22 @@ for (const it of $('Entende a mensagem').all()) {
     }
   } else if (c.acao === 'pronto_para_fila' || c.acao === 'confirmar_mudanca') {
     const esc = agrupa(rows); const pedido = f => (c.escolhidas || []).find(e => String(e.requisicao) === String(f.requisicao) && String(e.serie).trim() === f.serie) || {};
-    const mud = esc.map(f => mudanca(f, pedido(f)));
+    const comOpcoes = esc.length === 1 && pedido(esc[0]).opcoes ? montaOpcoes(esc[0], pedido(esc[0]).opcoes, pedido(esc[0]).unidade) : null;
+    const varias = comOpcoes && comOpcoes.opcoes && comOpcoes.opcoes.length > 1 ? comOpcoes.opcoes : null;
+    const mud = esc.map(f => comOpcoes ? (comOpcoes.motivo ? comOpcoes : mudanca(f, comOpcoes.opcoes[0])) : mudanca(f, pedido(f)));
     if (!esc.length || esc.length < (c.escolhidas || []).length) paraVendedor('formula_nao_encontrada_na_conferencia');
     else if (esc.some(f => f.controlado)) paraVendedor('tem_controlado');
     else if (esc.some(f => f.sem_cadastro)) paraVendedor('item_sem_cadastro');
     else if (esc.some(f => f.cliente !== f.cliente_pedido)) paraVendedor('requisicao_de_outro_cliente');
     else if (mud.some(m => m && m.motivo)) paraVendedor(mud.find(m => m && m.motivo).motivo);
+    else if (varias) {
+      r.candidatos = [{ requisicao: esc[0].requisicao, serie: esc[0].serie, opcoes: varias }];
+      if (c.acao === 'confirmar_mudanca') { r.resposta = pick(T.opcoes)(esc[0], numeradas(varias)); r.etapa_depois = 'repete_confirma'; }
+      else {
+        r.resposta = pick(T.filaOpcoes); r.etapa_depois = 'repete_opcoes'; // continua com a Monica: ela espera a escolha
+        r.fila = varias.map(o => ({ pedido: c.pedido, requisicao: String(esc[0].requisicao), serie: esc[0].serie, editaveis: { quantidade: o.quantidade || '', potes: o.potes || '' }, modo: 'ensaio', status: 'NOVO' }));
+      }
+    }
     else if (c.acao === 'confirmar_mudanca') {
       r.candidatos = esc.map((f, k) => ({ requisicao: f.requisicao, serie: f.serie, quantidade: mud[k] ? mud[k].quantidade : null, potes: mud[k] ? mud[k].potes : null }));
       r.resposta = mud[0] ? `${pick(['Certo!', 'Combinado!'])} ${pick(T.mudou)(esc[0], mud[0])}` : pick(T.achou)(esc[0]); r.etapa_depois = 'repete_confirma';

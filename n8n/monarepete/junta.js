@@ -12,6 +12,9 @@ if (!novas.length || !novas.every(r => r.assentou === true)) return []; // nada 
 let texto = novas.map(r => String(r.texto || '').trim()).filter(Boolean).join('\n');
 if (!texto) return [];
 let etapa = (ultima && ultima.etapa_depois) || 'inicio';
+if (etapa === 'repete_opcoes' && /repet/i.test(texto)) etapa = 'inicio';
+// Enquanto os orcamentos nao chegam, "obrigado" ou "ok" nao pedem resposta.
+if (etapa === 'repete_opcoes' && !texto.toLowerCase().replace(/\b(ok|obrigad[oa]|brigad[oa]|valeu|certo|perfeito|beleza|blz|combinado|muito|aguardo|t[aá] bom|sim)\b/g, '').replace(/[^a-z0-9]/g, '')) return [];
 if (etapa === 'fim') { if (/repet/i.test(texto)) etapa = 'inicio'; else return []; }
 // Mandou o numero junto com o pedido, ou corrigiu o numero: vale o ultimo.
 if (['inicio', 'repete_pergunta', 'repete_ativo'].includes(etapa)) {

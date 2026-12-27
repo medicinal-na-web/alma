@@ -1,6 +1,7 @@
 // MONAREPETE - Entende a mensagem do cliente e monta a consulta (so SELECT).
 // Nao envia nada. Etapas: inicio -> repete_pergunta (pediu o numero) -> repete_ativo (pediu o ativo)
-// -> repete_confirma (mostrou a formula) | repete_escolhe (mostrou a lista).
+// -> repete_confirma (mostrou a formula) | repete_escolhe (mostrou a lista)
+// -> repete_opcoes (pediu ao robo mais de uma quantidade; espera a escolha) -> repete_escolha (repetiu a escolha e espera o sim).
 // 26/12 (Ricardo): sem o numero, acha pelo ativo e pelo tipo (especie). A varredura de 30 dias mostrou que so ~2% escrevem o numero.
 const LIBERADOS = ['4544']; // fim do telefone liberado para o teste (numero de teste do Ricardo)
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -20,16 +21,27 @@ const VERBO = '(?:(?:quero |queria |gostaria de |pode |so )?(?:mudar|mudando|tro
 const RE_VEZ = /\b(em vez|ao inves|no lugar) d[eao]s? \d{1,3}( (capsulas?|caps?|cps?|comprimidos?|saches?|sachets?|envelopes?|unidades?|potes?|frascos?))?\b/g;
 const RE_QTD = new RegExp(VERBO + '\\b(\\d{1,4})\\s*(capsulas?|caps?|cps?|comprimidos?|saches?|sachets?|envelopes?|unidades?)\\b', 'g');
 const RE_POTES = new RegExp(VERBO + '\\b(\\d{1,3}|um|uma|dois|duas|tres|quatro|cinco|seis)\\s*(potes?|frascos?)\\b', 'g');
-function pedeQuantidade(t) {
+// "60 e 90 capsulas", "de 60 ou de 90 capsulas", "1 ou 2 potes": repete a unidade em cada numero. Com 2 ou 3 digitos, para nao confundir com o numero da opcao.
+const LIGA = '(?:\\s*,\\s*|\\s*/\\s*|\\s+)(?:(?:e|ou|tambem|de|com|outr[oa]|um|uma|a|as)\\s+)*';
+const RE_VARIAS = new RegExp(`\\b(\\d{2,3}(?:${LIGA}\\d{2,3})+)\\s*(capsulas?|caps?|cps?|comprimidos?|saches?|sachets?|envelopes?|unidades?)\\b`, 'g');
+const N_POTE = '(?:\\d{1,2}|um|uma|dois|duas|tres|quatro|cinco|seis)';
+const RE_VARIOS_POTES = new RegExp(`\\b(${N_POTE})\\s+(?:e|ou)\\s+(?:com\\s+|de\\s+)?(${N_POTE})\\s*(potes?|frascos?)\\b`, 'g');
+function pedeQuantidade(t, naLista) {
+  t = t.replace(RE_VARIAS, (_, ns, u) => ns.match(/\d+/g).map(n => `${n} ${u}`).join(' e '));
+  if (!naLista) t = t.replace(RE_VARIOS_POTES, '$1 $3 e $2 $3');
   let resto = t.replace(RE_VEZ, ' '); const qs = new Set(), ps = new Set(); let unidade = null;
   resto = resto.replace(RE_POTES, (_, n) => { ps.add(NUM[n] || +n); return ' '; });
   resto = resto.replace(RE_QTD, (_, n, u) => { qs.add(+n); unidade = /^(sache|sachet|envelope)/.test(u) ? 'sache' : /^unidade/.test(u) ? null : 'capsula'; return ' '; });
-  // dois numeros diferentes, ou fora do comum = nao arrisca
-  const confuso = qs.size > 1 || ps.size > 1 || [...qs].some(n => n < 1 || n > 360) || [...ps].some(n => n < 1 || n > 12);
-  return { quantidade: qs.size ? [...qs][0] : null, potes: ps.size ? [...ps][0] : null, unidade, confuso, resto, tem: qs.size + ps.size > 0 };
+  // Varias quantidades = opcoes para o cliente comparar (Ricardo, 27/12). So uma das duas pode variar: "1 de 60 e 2 de 90" vai ao vendedor.
+  const varias = Math.max(qs.size, ps.size) > 1, igualTambem = /\b(tambem|tbm|tb|alem d[aeo]|mais uma opcao)\b/.test(resto);
+  const confuso = (qs.size > 1 && ps.size > 1) || Math.max(qs.size, ps.size) > 4 || (varias && /\b(\d+|um|dois|duas|tres) de\b/.test(resto)) || [...qs].some(n => n < 1 || n > 360) || [...ps].some(n => n < 1 || n > 12);
+  let opcoes = null;
+  if (varias) opcoes = (qs.size > 1 ? [...qs] : [[...qs][0] || null]).flatMap(q => (ps.size > 1 ? [...ps] : [[...ps][0] || null]).map(p => ({ quantidade: q, potes: p })));
+  else if (qs.size + ps.size && igualTambem) opcoes = [{ quantidade: null, potes: null }, { quantidade: [...qs][0] || null, potes: [...ps][0] || null }];
+  return { opcoes, quantidade: !opcoes && qs.size ? [...qs][0] : null, potes: !opcoes && ps.size ? [...ps][0] : null, unidade, confuso, resto, tem: qs.size + ps.size > 0 };
 }
 // Na confirmacao, so estas palavras podem sobrar ao lado da quantidade. Qualquer outra (dose, mais forte, sem X, 60 dias) vai ao vendedor.
-const PODE_SOBRAR = new Set('s sim isso mesmo mesma essa esse e exato exatamente pode ser ok certo correto confirmo ai perfeito claro beleza blz uhum aham nao so somente apenas que mas porem agora dessa desta vez quero queria gostaria prefiro preciso de do da das dos com em cada a o as os um uma favor por me faz fazer manda mandar coloca vou querer obrigado obrigada oi bom boa dia tarde noite'.split(' '));
+const PODE_SOBRAR = new Set('s sim isso mesmo mesma essa esse e exato exatamente pode ser ok certo correto confirmo ai perfeito claro beleza blz uhum aham nao so somente apenas que mas porem agora dessa desta vez quero queria gostaria prefiro preciso de do da dos das com em cada a o as os um uma favor por me faz fazer manda mandar coloca vou querer obrigado obrigada oi bom boa dia tarde noite ou tambem tbm tb alem opcao opcoes orcamento orcamentos orcar comparar ver as duas os dois igual'.split(' '));
 
 // Tipo dito pelo cliente. ESP = especies que casam. As 5 e 6 se misturam com as outras (Ricardo, 26/12):
 // nunca saem pela especie, so quando a unidade diz claramente que e outra coisa (ex.: creme pedido, formula em capsulas).
@@ -62,6 +74,45 @@ function termos(t) {
   return out.slice(0, 5).map(a => [...new Set(a.map(limpaSql))]);
 }
 
+// "2 potes" dito depois de mostrar 60 e 90 vale para as duas; quantidade nova troca as opcoes.
+function juntaOpcoes(muda, e) {
+  if (muda.opcoes) return muda.opcoes.map(o => ({ quantidade: o.quantidade || (o.potes && !e.opcoes && e.quantidade) || null, potes: o.potes || (o.quantidade && !e.opcoes && e.potes) || null }));
+  return e.opcoes && !muda.quantidade && muda.potes ? [...new Set(e.opcoes.map(o => o.quantidade))].map(q => ({ quantidade: q, potes: muda.potes })) : null;
+}
+
+// O cliente recebeu as opcoes e diz qual quer. Na duvida, pergunta uma vez ou vai ao vendedor; nunca adivinha.
+// Cada opcao guarda q (quantidade), p (potes) e t (total de capsulas, quando a dose tem mais de uma).
+const ORDINAL = { primeira: 0, primeiro: 0, segunda: 1, segundo: 1, terceira: 2, terceiro: 2, quarta: 3, quarto: 3 };
+const SOBRA_ESCOLHA = new Set('s sim isso mesmo mesma essa esse e exato exatamente pode ser ok certo correto confirmo perfeito claro beleza blz nao n so somente apenas mas entao quero queria gostaria prefiro escolho vou querer ficar fico fica com de do da dos das a o as os um uma por favor me faz manda mandar opcao opcoes numero orcamento capsula capsulas cap caps comprimido comprimidos sache saches envelope envelopes unidade unidades dose doses pote potes frasco frascos obrigado obrigada oi bom boa dia tarde noite seguir fechar vamos acho que melhor eu'.split(' '));
+function entendeEscolha(t, ops, escolhida) {
+  if (DESVIO.test(t) || /\?/.test(t)) return { acao: 'vendedor', motivo: 'pergunta_sobre_as_opcoes' };
+  if (/\b(nenhum|nenhuma|desist\w*|cancela\w*|deixa pra la|nao vou querer|nao quero mais)\b/.test(t)) return { acao: 'vendedor', motivo: 'nao_quis_as_opcoes' };
+  const todas = /\b(todas|todos|ambas|ambos|as duas|os dois|as tres|os tres|as quatro)\b/;
+  let resto = t.replace(/\b(nao|sem) (quero |a |o |de |as |os |mais )+\d{1,3}\b/g, ' ? '); // "nao quero a de 90" nao e escolher a de 90
+  if (resto.includes('?')) return { acao: 'perguntar_escolha' };
+  if (todas.test(resto)) { resto = resto.replace(todas, ' '); return resto.split(/[^a-z0-9]+/).filter(Boolean).every(w => SOBRA_ESCOLHA.has(w)) ? { acao: 'confirmar_escolha', indices: ops.map((_, k) => k) } : { acao: 'vendedor', motivo: 'escolha_nao_entendida' }; }
+  const ix = new Set(); let perdido = false;
+  const poe = l => { if (l.length === 1) ix.add(l[0]); else perdido = true; };
+  const quais = f => ops.map((o, k) => f(o) ? k : -1).filter(k => k >= 0);
+  // "2 potes de 60": as duas coisas juntas; depois cada uma sozinha
+  resto = resto.replace(new RegExp(`\\b(${N_POTE})\\s*(?:potes?|frascos?)(?:\\s*(?:de|com)\\s*(\\d{1,4}))?\\b`, 'g'), (_, p, q) => { const n = NUM[p] || +p; poe(quais(o => o.p === n && (!q || o.q === +q || o.t === +q))); return ' '; });
+  resto = resto.replace(/\b(?:opcao|numero)\s*([1-9])\b/g, (_, n) => { poe(+n <= ops.length ? [+n - 1] : []); return ' '; });
+  resto = resto.replace(/\b(primeir[ao]|segund[ao]|terceir[ao]|quart[ao])\b/g, (_, w) => { poe(ORDINAL[w] < ops.length ? [ORDINAL[w]] : []); return ' '; });
+  resto = resto.replace(/\b\d{1,4}\b/g, n => {
+    const porQtd = quais(o => o.q === +n || o.t === +n), porPote = quais(o => o.p === +n), porOrdem = +n >= 1 && +n <= ops.length ? [+n - 1] : [];
+    if (porQtd.length) poe(porQtd); // "a de 60"
+    else if (porOrdem.length && new Set(ops.map(o => o.p)).size > 1 && porPote.join() !== porOrdem.join()) perdido = true; // "a 2": opcao 2 ou 2 potes?
+    else poe(porOrdem);
+    return ' ';
+  });
+  const estranho = resto.split(/[^a-z0-9]+/).filter(Boolean).some(w => !SOBRA_ESCOLHA.has(w));
+  if (estranho) return { acao: 'vendedor', motivo: 'escolha_nao_entendida' };
+  if (perdido) return { acao: 'perguntar_escolha' };
+  const indices = [...ix].sort((a, b) => a - b);
+  if (escolhida && SIM.test(t) && !NAO.test(t) && (!indices.length || indices.join() === escolhida.join())) return { acao: 'escolha_confirmada', indices: escolhida };
+  return indices.length ? { acao: 'confirmar_escolha', indices } : { acao: 'perguntar_escolha' };
+}
+
 const out = [];
 for (const it of $input.all()) {
   const c = it.json;
@@ -82,11 +133,22 @@ for (const it of $input.all()) {
 
   if (!pedido) { r.acao = 'vendedor'; r.motivo = 'sem_pedido'; r.sql = vazio; out.push({ json: r }); continue; }
 
-  const muda = pedeQuantidade(t);
+  if (etapa === 'repete_opcoes' || etapa === 'repete_escolha') {
+    const cand = (c.candidatos || [])[0] || {}, ops = cand.opcoes || [];
+    const e = entendeEscolha(t, ops, etapa === 'repete_escolha' ? cand.escolhida : null);
+    r.acao = e.acao; r.motivo = e.motivo || null; r.escolhidas = [cand]; r.indices = e.indices || null;
+    r.sql = e.acao === 'vendedor' || !ops.length ? vazio : `SELECT ${cols} ${base} WHERE r.CDFIL = 1 AND r.NRRQU = ${+cand.requisicao || 0} AND r.SERIER = '${String(cand.serie).replace(/\D/g, '') || '0'}'`;
+    if (!ops.length) { r.acao = 'vendedor'; r.motivo = 'sem_opcoes_guardadas'; }
+    out.push({ json: r }); continue;
+  }
+
+  const muda = pedeQuantidade(t, etapa === 'repete_escolhe');
+  // "quanto fica 60 e 90 capsulas?" e pedido de orcamento, nao desvio: o orcamento responde.
+  if (muda.tem) muda.resto = muda.resto.replace(/\b(qual (e )?(o )?|me passa o )?(preco|precos|valor|valores|quanto (fica|ficaria|ficam|custa|sai|seria))\b/g, ' ');
   if (etapa === 'repete_confirma' || etapa === 'repete_escolhe') {
     const sobra = muda.resto.split(/[^a-z0-9]+/).filter(Boolean);
     const soQuantidade = !muda.confuso && !/\b(outra|a|as) d[eao]s? *$/.test(t.slice(0, t.search(/\d/))) && sobra.every(w => PODE_SOBRAR.has(w) || (etapa === 'repete_escolhe' && /^([1-9]|numero|opcao|primeira|segunda)$/.test(w)));
-    if (DESVIO.test(t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; }
+    if (DESVIO.test(muda.tem ? muda.resto : t)) { r.acao = 'vendedor'; r.motivo = 'pergunta_preco_prazo_entrega'; }
     else if (muda.tem ? soQuantidade === false : MUDA.test(t)) { r.acao = 'vendedor'; r.motivo = 'quer_mudar_formula'; }
     else if (etapa === 'repete_escolhe') {
       const cand = c.candidatos || [];
@@ -104,9 +166,9 @@ for (const it of $input.all()) {
     }
     if (r.acao === 'pronto_para_fila') {
       // Quantidade ou potes novos: mostra a formula mudada e espera outro sim. Da lista, a mudanca pedida antes tambem e mostrada.
-      const jaMudou = r.escolhidas.some(e => e.quantidade || e.potes);
+      const jaMudou = r.escolhidas.some(e => e.quantidade || e.potes || e.opcoes);
       if (muda.tem || (jaMudou && etapa === 'repete_escolhe')) {
-        r.escolhidas = r.escolhidas.map(e => ({ ...e, quantidade: muda.quantidade || e.quantidade || null, potes: muda.potes || e.potes || null, unidade: muda.unidade || e.unidade || null }));
+        r.escolhidas = r.escolhidas.map(e => ({ ...e, opcoes: muda.tem ? juntaOpcoes(muda, e) : e.opcoes || null, quantidade: muda.quantidade || (muda.opcoes ? null : e.quantidade) || null, potes: muda.potes || (muda.opcoes ? null : e.potes) || null, unidade: muda.unidade || e.unidade || null }));
         if (r.escolhidas.length === 1) r.acao = 'confirmar_mudanca';
         else { r.acao = 'vendedor'; r.motivo = 'mudanca_em_varias_formulas'; r.sql = vazio; out.push({ json: r }); continue; }
       }
@@ -138,7 +200,7 @@ for (const it of $input.all()) {
   const tipos = Object.keys(TIPOS).filter(k => TIPOS[k].re.test(t));
   const tipo = tipos.length === 1 ? tipos[0] : null; // dois tipos na mesma frase: nao filtra
   const gml = t.match(/\b(\d{1,3})\s*(ml|g|gramas?)\b/);
-  r.busca = { termos: ts, tipo, quantidade: muda.quantidade, potes: muda.potes, unidade: muda.unidade, gml: gml ? +gml[1] : null, regra: tipo ? { esp: TIPOS[tipo].esp, uni: TIPOS[tipo].uni || null, naoUni: TIPOS[tipo].naoUni || null } : null };
+  r.busca = { termos: ts, tipo, opcoes: muda.opcoes, quantidade: muda.quantidade, potes: muda.potes, unidade: muda.unidade, gml: gml ? +gml[1] : null, regra: tipo ? { esp: TIPOS[tipo].esp, uni: TIPOS[tipo].uni || null, naoUni: TIPOS[tipo].naoUni || null } : null };
   if (ts.length) {
     // Aqui o tipo nao entra no SQL: "Monta a resposta" filtra e, se nada sobrar, mostra o que achou pelo ativo.
     const cond = ts.flat().map(a => `UPPER(py.DESCR) CONTAINING '${a}' OR UPPER(qy.DESCR) CONTAINING '${a}'`).join(' OR ');

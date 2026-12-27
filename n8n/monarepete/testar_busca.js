@@ -34,7 +34,7 @@ x = T('era um creme', 'repete_ativo', [...SEM, ...LOC]); assert.deepEqual(x.ids,
 x = T('100020-0', 'repete_pergunta', SEM); assert.equal(x.r.motivo, 'formula_sem_composicao');
 x = T('era um creme', 'repete_ativo', F(100021, '0', '4', 500, 'ML', ['BASE SHAMPOO'])); assert.match(x.r.resposta, /Base Shampoo/);
 x = T('whey em sachê', 'repete_ativo', F(100022, '0', '5', 1, 'KG', ['WHEY PROTEIN'])); assert.equal(x.e.acao, 'busca_ativo'); assert.equal(x.r.tipo_usado, false);
-for (const m of ['isso, para 60 dias', 'essa, só que mais forte', 'sim, 60 cápsulas e mais forte', 'quero 60 cápsulas sem a biotina', 'sim, 60 cápsulas de 500 mg', 'o dobro de cápsulas', 'sim, 60 ou 90 cápsulas', 'sim, 900 cápsulas', 'não, a de 30 cápsulas']) { x = T(m, 'repete_confirma', []); assert.equal(x.r.motivo, 'quer_mudar_formula', m); }
+for (const m of ['isso, para 60 dias', 'essa, só que mais forte', 'sim, 60 cápsulas e mais forte', 'quero 60 cápsulas sem a biotina', 'sim, 60 cápsulas de 500 mg', 'o dobro de cápsulas', 'sim, 900 cápsulas', 'não, a de 30 cápsulas']) { x = T(m, 'repete_confirma', []); assert.equal(x.r.motivo, 'quer_mudar_formula', m); }
 x = T('sim, essa mesma', 'repete_confirma', []); assert.equal(x.e.acao, 'pronto_para_fila');
 x = T('a 2 mesmo', 'repete_escolhe', []); assert.notEqual(x.r.motivo, 'quer_mudar_formula');
 // Regra de 26/12 18h23: quantidade e potes vao ao robo. Conversa inteira: pede, ve a formula mudada, confirma, payload.
@@ -66,4 +66,32 @@ x = P('a 2, com 60 cápsulas', 'repete_escolhe', CX, [cand(SA)[0], cand(CX)[0]])
 x = P('a 2', 'repete_escolhe', CX, [cand(SA)[0], cand(CX, { quantidade: 60 })[0]]); assert.equal(x.etapa_depois, 'repete_confirma'); assert.equal(x.fila.length, 0);
 x = P('as duas, 2 potes de cada', 'repete_escolhe', [...CX, ...SA], [cand(SA)[0], cand(CX)[0]]); assert.equal(x.etapa_depois, 'transferir_vendedor_ultimo_pedido');
 x = P('a 1 e a 2', 'repete_escolhe', [...CX, ...SA], [cand(SA)[0], cand(CX)[0]]); assert.equal(x.fila.length, 2);
+// Varias quantidades (Ricardo, 27/12): opcoes, payload com uma linha por opcao, escolha confirmada.
+const opc = (texto, l, etapa = 'repete_confirma', k) => { const a = P(texto, etapa, l, k || cand(l)); assert.equal(a.etapa_depois, 'repete_confirma', texto + ' ' + a.motivo + ' ' + a.resposta); const b = P('sim', 'repete_confirma', l, a.candidatos); assert.equal(b.etapa_depois, b.fila.length > 1 ? 'repete_opcoes' : 'transferir_usuario_robo_em_atendimento', texto); return { a, b, e: b.fila.map(f => [f.editaveis.quantidade, f.editaveis.potes]) }; };
+for (const t of ['sim, 60 e 90 cápsulas', 'quero ver de 60 e de 90 cápsulas', '60 cápsulas e 90 cápsulas', 'sim, 60 ou 90 cápsulas', 'quanto fica 60 e 90 cápsulas?', 'qual o valor de 60 e de 90 cápsulas?']) assert.deepEqual(opc(t, CX).e, [[60, ''], [90, '']], t);
+assert.deepEqual(opc('30, 60 e 90 cápsulas', CX).e.length, 3);
+assert.deepEqual(opc('1 ou 2 potes', CX).e, [['', ''], ['', 2]]); assert.deepEqual(opc('60 e 90 cápsulas, 2 potes', CX).e, [[60, 2], [90, 2]]);
+assert.deepEqual(opc('sim, e também com 60 cápsulas', CX).e, [['', ''], [60, '']]); assert.deepEqual(opc('60 e 120 cápsulas', CX).e, [[60, ''], ['', '']]);
+assert.deepEqual(opc('60 e 90 unidades', UN).e, [[60, ''], ['', '']]); assert.deepEqual(opc('30 e 60 sachês', SA).e, [['', ''], [60, '']]); assert.deepEqual(opc('1 e 2 potes', CR).e, [['', ''], ['', 2]]);
+assert.deepEqual(opc('repetir a rhodiola, 60 e 90 cápsulas', CX, 'inicio').e, [[60, ''], [90, '']]); assert.deepEqual(opc('quero 60 ou 90 cápsulas da rhodiola', CX, 'repete_ativo').e, [[60, ''], [90, '']]);
+x = opc('60 e 90 cápsulas', CX).a; x = P('2 potes de cada', 'repete_confirma', CX, x.candidatos); assert.deepEqual(P('sim', 'repete_confirma', CX, x.candidatos).fila.map(f => f.editaveis), [{ quantidade: 60, potes: 2 }, { quantidade: 90, potes: 2 }]);
+x = opc('60 e 90 cápsulas', CX).a; x = P('só 60 cápsulas', 'repete_confirma', CX, x.candidatos); assert.deepEqual(P('sim', 'repete_confirma', CX, x.candidatos).fila.map(f => f.editaveis.quantidade), [60]);
+x = P('a 2, com 60 e 90 cápsulas', 'repete_escolhe', CX, [cand(SA)[0], cand(CX)[0]]); assert.equal(x.candidatos[0].opcoes.length, 2);
+x = P('a 2', 'repete_escolhe', CX, [cand(SA)[0], cand(CX, { opcoes: [{ quantidade: 60, potes: null }, { quantidade: 90, potes: null }] })[0]]); assert.equal(x.candidatos[0].opcoes.length, 2); assert.equal(x.fila.length, 0);
+for (const t of ['60 e 100 ml', '1 pote de 60 e 2 potes de 90 cápsulas', '60 e 90 cápsulas mais forte', '60 e 90 cápsulas e o frete?', '30 ou 60 dias', '30, 60, 90, 120 e 180 cápsulas']) assert.equal(P(t, 'repete_confirma', CX, cand(CX)).etapa_depois, 'transferir_vendedor_ultimo_pedido', t);
+assert.equal(P('60 e 90 cápsulas', 'repete_confirma', CR, cand(CR)).etapa_depois, 'transferir_vendedor_ultimo_pedido');
+// a escolha
+const esc = (texto, l, k, etapa = 'repete_opcoes') => P(texto, etapa, l, k);
+const K = opc('60 e 90 cápsulas', CX).b.candidatos, KP = opc('1 e 2 potes', CX).b.candidatos, K3 = opc('60 e 90 cápsulas', C3).b.candidatos;
+const sai = (texto, l, k, ficam) => { const a = esc(texto, l, k); assert.equal(a.etapa_depois, 'repete_escolha', texto + ' ' + a.acao + ' ' + a.motivo); const b = esc('sim', l, a.candidatos, 'repete_escolha'); assert.equal(b.etapa_depois, 'transferir_usuario_robo_em_atendimento'); assert.deepEqual(b.escolha.ficam.map(o => o.quantidade || o.potes), ficam, texto); assert.equal(b.escolha.ficam.length + b.escolha.saem.length, 2); assert.equal(b.fila.length, 0); };
+for (const t of ['quero a de 60', 'a de 60 cápsulas', '60', 'opção 1', 'a primeira', 'vou querer a 1', 'fico com a de 60, por favor', 'pode ser a de 60 cápsulas']) sai(t, CX, K, [60]);
+for (const t of ['a de 90', 'a segunda', '2', 'opção 2']) sai(t, CX, K, [90]);
+sai('as duas', CX, K, [60, 90]); sai('a de 60 e a de 90', CX, K, [60, 90]); sai('a de 180 cápsulas', C3, K3, [60]);
+sai('2 potes', CX, KP, [2]); sai('a de dois potes', CX, KP, [2]); sai('a segunda', CX, KP, [2]);
+assert.equal(esc('sim', CX, K).etapa_depois, 'repete_opcoes'); assert.equal(esc('não quero a de 90', CX, K).acao, 'perguntar_escolha'); assert.equal(esc('a de 120', CX, K).acao, 'perguntar_escolha');
+x = esc('sim', CX, K); assert.equal(esc('ok', CX, x.candidatos).motivo, 'escolha_nao_entendida'); // pergunta uma vez so
+for (const t of ['a de 60 tem desconto?', 'quanto fica a de 90', 'nenhuma', 'a de 60 mas sem o corante', 'a mais barata']) assert.equal(esc(t, CX, K).etapa_depois, 'transferir_vendedor_ultimo_pedido', t);
+x = esc('a de 60', CX, K); x = esc('não, a de 90', CX, x.candidatos, 'repete_escolha'); assert.equal(x.etapa_depois, 'repete_escolha'); assert.deepEqual(esc('isso', CX, x.candidatos, 'repete_escolha').escolha.ficam, [{ quantidade: 90, potes: '' }]);
+x = esc('a de 60', CX, K); assert.equal(esc('não', CX, x.candidatos, 'repete_escolha').acao, 'perguntar_escolha'); assert.equal(esc('sim, a de 90', CX, x.candidatos, 'repete_escolha').etapa_depois, 'repete_escolha');
+if (process.argv[2]) { const q = opc('60 e 90 cápsulas', C3); console.log(q.a.resposta + '\n--\n' + q.b.resposta + '\n--\n' + esc('a de 60', C3, K3).resposta); }
 console.log('ok');

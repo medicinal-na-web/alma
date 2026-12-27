@@ -12,4 +12,6 @@ let s=[...M,m('10:55:00','sim')]; a=J(s,[e2,e1])[0].json; assert.equal(a.etapa,'
 let e3=passo(a,{etapa_depois:'transferir_usuario_robo_em_atendimento',fila:[]}); assert.equal(e3.etapa_depois,'fim'); assert.deepEqual(J(s,[e1,e2,e3]),[]);
 assert.deepEqual(J([...s,m('10:56:00','obrigado')],[e3]),[]); assert.deepEqual(J([m('10:50:00','oi',false)]),[]);
 assert.throws(()=>J(s,[{...e2,candidatos_depois:'x'}]));
+let o1=passo(a,{etapa_depois:'repete_opcoes',candidatos:[{requisicao:224449,serie:'4',opcoes:[{q:60},{q:90}]}],fila:[{requisicao:'1',serie:'0',editaveis:{}}]}); assert.equal(o1.etapa_depois,'repete_opcoes');
+assert.deepEqual(J([...s,m('10:56:00','Obrigado!')],[o1]),[]); a=J([...s,m('10:56:00','a de 60')],[o1])[0].json; assert.equal(a.etapa,'repete_opcoes'); assert.equal(a.candidatos[0].opcoes.length,2); assert.equal(J([...s,m('10:56:00','quero repetir outra')],[o1])[0].json.etapa,'inicio');
 console.log('ok');
