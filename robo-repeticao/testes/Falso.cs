@@ -23,7 +23,7 @@ class Grade : Control {
     }
 }
 class Falso {
-    static string cen, log; static Form moby, orc; static Button bok, bca; static TextBox contem, volume, potes; static CheckBox cxQsp; static int vez = 0;
+    static string cen, log; static Form moby, orc, fundo; static Button bok, bca; static TextBox contem, volume, potes; static CheckBox cxQsp; static int vez = 0;
     static bool Cap { get { return cen == "capsula" || cen == "avisovolume" || cen == "mexeucontem" || cen == "semcaixas" || cen == "real" || cen == "recalcula" || cen == "contemestranho" || cen == "telanocampo"; } }
     static bool Real { get { return cen == "real" || cen == "recalcula" || cen == "contemestranho" || cen == "telanocampo"; } } // como na tela de 26/12: as telas abrem ao sair do cliente e a formula alterada pede 2 OK
     static bool recebeu = false, alterou = false; static int oks = 0;
@@ -53,11 +53,13 @@ class Falso {
             var g = new Grade { cen = cen, L = L, Left = 5, Top = 90, Width = 600, Height = 100, aviso = delegate { D("Aviso", "Motivo do cancelamento", "OK"); } }; moby.Controls.Add(g);
             if (cen == "escolhajacancelado") g.linhas[0][1] = "Cancelado";
         }
+        if (cen == "aprovafundo") moby.Shown += delegate { fundo = J("FórmulaCerta - Receitas 6.0.1148", 800, 450); B(fundo, "&OK", 600, 5, null).Enabled = false; fundo.Show(); moby.Activate(); }; // sobrou, vazia, da formula anterior (visto em 28/12)
         Application.Run(moby);
     }
     // Aprovacao, na ordem vista em 27/12: funcionario, Dados Corretos?, Q.S.P., volume, embalagem, pagamento, preco, retirada, pendentes, impressao.
     static void Aprova() {
-        var r = J("FórmulaCerta - Receitas 6.0.1148", 800, 450); bool dentro = true;
+        var r = fundo ?? J("FórmulaCerta - Receitas 6.0.1148", 800, 450); bool dentro = true; r.Controls.Clear();
+        Action sai = delegate { dentro = false; if (fundo != null) r.Controls.Clear(); else r.Close(); };
         E(r, cen == "aprovaoutro" ? "999999" : "246258", 5, 5, false); E(r, cen == "aprovacliente" ? "77" : "53", 5, 40, true);
         var x = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 140, Checked = cen != "aprovanaoqsp" }; r.Controls.Add(x);
         B(r, "&OK", 600, 5, delegate { r.BeginInvoke((Action)delegate {
@@ -70,8 +72,9 @@ class Falso {
             B(t, "&OK", 5, 100, delegate { t.Close(); }); B(t, "&Cancelar", 200, 100, null); t.FormClosing += delegate { L("RETIRADA=" + data + " " + hora); }; t.ShowDialog();
             if (cen == "aprovacapacidade") D("Atenção!", "Capacidade de entrega em 01/02/2027 (Segunda) esgotada! Continua?", "&Sim", "&Não");
             if (cen != "aprovaunico") D("Atenção!", "", "Incluir Próximo", "&Cancelar"); if (cen == "aprovaerro") D("Erro", "Falha ao gravar", "OK");
-            D("Ficha de Pesagem", "", "&Sim", "&Não"); D("Requisição", "", "&Sim", "&Não"); dentro = false; r.Close(); }); });
-        B(r, "&Cancelar", 600, 40, delegate { r.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("DESCARTOU"); dentro = false; r.Close(); } }); });
+            D("Ficha de Pesagem", "", "&Sim", "&Não"); D("Requisição", "", "&Sim", "&Não"); sai(); }); });
+        B(r, "&Cancelar", 600, 40, delegate { r.BeginInvoke((Action)delegate { if (D("Atenção", "Dados não gravados. Confirma cancelamento?", "&Sim", "&Não") == "Sim") { L("DESCARTOU"); sai(); } }); });
+        if (fundo != null) { r.Activate(); return; }
         r.FormClosing += (o, e) => { e.Cancel = dentro; }; r.ShowDialog();
     }
     static TextBox Mascara(Form f, string t, int y) { // digita por cima, pulando a barra, como o campo real

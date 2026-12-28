@@ -759,7 +759,7 @@ public class Robo
     public bool Aprova(string pedido, string numero, string cliente, decimal valor, DateTime quando, bool valendo)
     {
         var relogio = Stopwatch.StartNew(); bool podeTerAprovado = false; var linha = new Pedido { NumeroPedido = pedido, Requisicao = numero, Serie = "0" };
-        orcamento = numero; preco = valor.ToString("N2", CultureInfo.GetCultureInfo("pt-BR")); avisos.Clear(); vezes.Clear(); passouFuncionario = false; aprovando = true;
+        orcamento = numero; preco = valor.ToString("N2", CultureInfo.GetCultureInfo("pt-BR")); avisos.Clear(); vezes.Clear(); passouFuncionario = false; aprovando = false;
         try
         {
             ConfereAprovacao(pedido, numero, cliente, valor, quando, cfg, Path.Combine(cfg.PastaRegistro, "registro.csv"), valendo);
@@ -775,25 +775,27 @@ public class Robo
             if (lista[i].Valor != valor) throw new ParadaException("O orcamento " + numero + " vale " + lista[i].Valor.ToString("0.00", CultureInfo.InvariantCulture) + " e eu esperava " + valor.ToString("0.00", CultureInfo.InvariantCulture) + ".");
             var ponto = new IntPtr(((cfg.PrimeiraLinha + cfg.AlturaLinha * i) << 16) | 60);
             Postar(g.H, 0x201, new IntPtr(1), ponto); Postar(g.H, 0x202, IntPtr.Zero, ponto); Thread.Sleep(300); NaLinha(moby, g, numero);
-            diz("Orcamento " + numero + " marcado na lista, " + preco); Clica(moby, "Aprovar Orc.");
+            diz("Orcamento " + numero + " marcado na lista, " + preco); aprovando = true; Clica(moby, "Aprovar Orc.");
 
             Janela rec = null;
             Espera(delegate
             {
                 var f = Frente(); if (f == null || f.H == moby.H) return false;
                 if (!Casa(f.Titulo, T_FUNDO)) throw new ParadaException("Tela que eu nao conheco: " + Descreve(f));
-                if (!Controles(f.H).Exists(delegate(Controle c) { return c.Texto.Trim() == numero; })) return false;
+                if (!Mostra(f, numero)) return false; // a que ja estava ao fundo conta so depois de carregar este orcamento
                 rec = f; return true;
             }, "a formula do orcamento " + numero);
             if (!Campos(rec.H, false).Exists(delegate(Controle c) { return c.Texto.Trim().TrimStart('0') == cliente; })) throw new ParadaException("A formula aberta nao e do cliente " + cliente + ".");
             bool qsp = LeQsp(rec); diz("Formula do orcamento " + numero + " aberta, Q.S.P.: " + (qsp ? "S" : "N"));
             Clica(rec, "OK");
 
-            string anterior = ""; bool retirada = false, capacidade = false, pendentes = false, ficha = false; var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
+            var quieto = Stopwatch.StartNew(); string anterior = ""; bool retirada = false, capacidade = false, pendentes = false, ficha = false; var fim = DateTime.Now.AddSeconds(cfg.EsperaTelaSegundos);
             while (true)
             {
                 VeSeMandaramParar(); var j = Frente();
-                if (j != null && j.H == moby.H && retirada && ficha) break; // acabou: a formula fecha sozinha
+                // Acabou quando a formula sai da tela e nada mais aparece por 4 s. A janela "Receitas" pode continuar aberta ao fundo, vazia (visto em 28/12).
+                if (retirada && ficha && j != null && (j.H == moby.H || (j.H == rec.H && !Mostra(rec, numero)))) { if (quieto.ElapsedMilliseconds > 4000) break; Thread.Sleep(200); continue; }
+                quieto.Restart();
                 if (j == null || j.H == moby.H || j.H == rec.H || Assinatura(j) == anterior)
                 {
                     if (DateTime.Now > fim) throw new ParadaException("A tela nao andou em " + cfg.EsperaTelaSegundos + " s. Na frente esta " + Descreve(j));
@@ -812,7 +814,7 @@ public class Robo
                         Clica(rec, "Cancelar"); bool descartou = false;
                         Espera(delegate
                         {
-                            var f = Frente(); if (f == null || f.H == rec.H) return false; if (f.H == moby.H) return true;
+                            var f = Frente(); if (f == null) return false; if (f.H == moby.H) return true; if (f.H == rec.H) return !Mostra(rec, numero);
                             if (!EhPergunta(f, "confirma cancelamento")) throw new ParadaException("Tela que eu nao conheco ao cancelar: " + Descreve(f));
                             if (!descartou) { descartou = true; Clica(f, "Sim"); } return false;
                         }, "o fim do cancelamento");
@@ -852,6 +854,8 @@ public class Robo
         }
         finally { aprovando = false; }
     }
+
+    static bool Mostra(Janela j, string numero) { return Controles(j.H).Exists(delegate(Controle c) { return c.Texto.Trim() == numero; }); }
 
     void NaLinha(Janela j, Controle g, string numero)
     {
