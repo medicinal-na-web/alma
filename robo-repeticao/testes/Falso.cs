@@ -63,7 +63,7 @@ class Falso {
         E(r, cen == "aprovaoutro" ? "999999" : "246258", 5, 5, false); E(r, cen == "aprovacliente" ? "77" : "53", 5, 40, true);
         var x = new CheckBox { Text = "Q. S. P.", FlatStyle = FlatStyle.System, Left = 300, Top = 140, Checked = cen != "aprovanaoqsp" }; r.Controls.Add(x);
         B(r, "&OK", 600, 5, delegate { r.BeginInvoke((Action)delegate {
-            var f = J("Funcionário Recepção", 420, 200); E(f, "1", 5, 5, true); var c = E(f, "5040", 80, 5, true); B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text);
+            if (cen != "aprovafundo") { var f = J("Funcionário Recepção", 420, 200); E(f, "1", 5, 5, true); var c = E(f, "5040", 80, 5, true); B(f, "&OK", 5, 80, delegate { f.Close(); }); B(f, "&Cancelar", 200, 80, null); f.ShowDialog(); L("func=" + c.Text); }
             if (D("Confirmação", "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
             L("COMECOU"); D("Componente", "", "&Sim", "&Não", "Cancelar"); D("Volume-Base 20,00 G", "20,00", "&Ok", "&Cancelar"); D("Embalagem", "536", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
             var p = J("Acréscimo e Desconto", 420, 300); E(p, "R$1200,00", 200, 5, false).Width = 90; E(p, cen == "aprovapreco" ? "R$1100,00" : "R$1200,00", 200, 120, false).Width = 90; B(p, "&OK", 5, 180, delegate { p.Close(); }); B(p, "&Cancelar", 200, 180, null); p.ShowDialog();

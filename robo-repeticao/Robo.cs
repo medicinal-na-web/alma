@@ -806,7 +806,8 @@ public class Robo
                 if (Casa(j.Titulo, T_FUNC)) { PreencheFuncionario(j); agora = Assinatura(j); Clica(j, "OK"); }
                 else if (Casa(j.Titulo, T_CONFIRMA))
                 {
-                    if (!passouFuncionario || podeTerAprovado || !SaoBotoes(j, "Sim", "Nao")) throw new ParadaException("Confirmacao fora da ordem esperada: " + Descreve(j));
+                    // O funcionario nem sempre e perguntado de novo (visto em 28/12). Sem ele, so segue se ler "Dados corretos?" na tela.
+                    if (podeTerAprovado || !SaoBotoes(j, "Sim", "Nao") || (!passouFuncionario && !Controles(j.H).Exists(delegate(Controle c) { return !c.EhBotao && Limpa(c.Texto).IndexOf("dados corretos") >= 0; }))) throw new ParadaException("Confirmacao fora da ordem esperada: " + Descreve(j));
                     foreach (var c in Controles(j.H)) if (!c.EhBotao && c.Texto.Trim().Length > 3 && Limpa(c.Texto).IndexOf("dados corretos") < 0) throw new ParadaException("A confirmacao nao e \"Dados corretos?\": " + c.Texto);
                     if (!valendo)
                     {
