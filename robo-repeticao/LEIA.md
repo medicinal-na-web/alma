@@ -54,6 +54,13 @@ Decisão do Ricardo (26/12, 19:39): repetir o desconto da última compra, com li
 - Na mesma gravação, ao fechar a janela Orçamentos veio "Dynamic SQL Error -502, invalid cursor" (orçamento já gravado). Havia backup rodando, segundo o Ricardo; causa não confirmada. O robô parou, como deve, e agora espera 2 s com a tela parada antes de fechar.
 - Medido em 6.070 repetições (18/11 a 18/12): 94% tinham desconto e cerca de 92% ficam em até 40%. O preço cheio cresce na proporção do número de potes (de 1 para 2 potes, 1,98 vez em 104 casos).
 
+### Manter o valor do último pedido (regra do Ricardo, 28/12, 16h58)
+
+- Quando a fila traz `precopago`, vale esta regra no lugar do desconto em %. Valor pago = PRCOBR menos VRDSC da requisição original; o acréscimo (VRTXA) não entra (conferido em 28/12 contra o valor vendido no Moby, só totais: 309 de 330 iguais nas vendas de uma série só).
+- O preço final nunca passa do valor pago, arredondado para baixo no real inteiro. Se a tabela de hoje já estiver igual ou menor, fica o preço de hoje, sem desconto.
+- Se manter o valor pedir mais de `desconto_maximo`, ou se o preço cheio sair da faixa de `preco_sobe`/`preco_cai`: grava, não envia, vai ao vendedor.
+- Quem avisa o cliente de que o valor foi mantido é a Mônica (`n8n/monarepete/negocia.js`).
+
 ## Q.S.P. igual ao original
 
 A coluna `qsp` da `fila.csv` vem da consulta 1 e repete o que está na requisição original (S ou N), sem regra por espécie. Conferido no banco (requisições de 20/10 a 17/12/2026): espécies 2, 3 e 4 têm Sim em cerca de 98%, a 5 em 25% e a 1 em 7%. O Sim fica em um único componente, quase sempre o último, e no teste real a tela perguntou uma vez por fórmula. O robô para, sem gravar, se a coluna estiver vazia ou com `?`, se perguntar duas vezes ou se a caixa Q. S. P. da fórmula terminar diferente do original.
@@ -181,4 +188,5 @@ Ordem das telas, vista em 27/12 às 14h05 na aprovação real do 246255 (autoriz
 - Impressão da ficha de pesagem e da requisição: sempre Não (Ricardo, 27/12).
 - Se o preço final for diferente do valor pago, se o orçamento não estiver disponível no pedido, se a data for passada ou domingo, ou se aparecer tela desconhecida, para.
 - Depois de um cancelamento o "Aprovar Orc." fica apagado: é preciso reabrir o pedido pelo CRM (`crm.ps1`). Não se sabe ainda se acontece também depois de aprovar.
-- Testado só em telas de mentira (15 casos). Falta: ensaio no 208, uma aprovação real pelo robô (cada uma precisa de ok) e a ligação com a fila.
+- Pela fila (28/12): linha com `modo = aprovar`, `orcamento`, `preco` e `retirada`. `aprova.ps1` abre o atendimento já em "Pagamento" (`crm.ps1 -Abrir -Pago`), aprova e libera o CRM. Só anda com `.\fila.ps1 -Gravar -Enviar -Aprovar` e a frase digitada; sem `-Aprovar`, só ensaia. Código 5 = aprovou, mas o CRM não foi liberado: não repetir.
+- Testado só em telas de mentira. Falta: instalar no 208, ensaiar lá e uma aprovação real pelo robô (cada uma precisa de ok).

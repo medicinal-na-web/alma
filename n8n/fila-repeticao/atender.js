@@ -12,16 +12,17 @@ if (b.acao === 'pegar') {
   if (!prontas.length) return nada('Fila vazia.');
   const doPedido = prontas.filter(l => t(l.pedido) === t(prontas[0].pedido));
   const resposta = { tem: true, pedido: t(doPedido[0].pedido), modo: t(doPedido[0].modo), telefone: t(doPedido[0].telefone),
-    formulas: doPedido.map(l => ({ requisicao: t(l.requisicao), serie: t(l.serie), cliente: t(l.cliente), capsulas: t(l.capsulas), potes: t(l.potes), original: t(l.original), desconto: t(l.desconto), precoantes: t(l.precoantes), qsp: t(l.qsp) })) };
+    formulas: doPedido.map(l => t(l.modo) === 'aprovar' ? { orcamento: t(l.orcamento), cliente: t(l.cliente), preco: t(l.preco), retirada: t(l.retirada) } : ({ requisicao: t(l.requisicao), serie: t(l.serie), cliente: t(l.cliente), capsulas: t(l.capsulas), potes: t(l.potes), original: t(l.original), desconto: t(l.desconto), precoantes: t(l.precoantes), precopago: t(l.precopago), qsp: t(l.qsp) })) };
   if (doPedido.some(l => t(l.modo) !== resposta.modo)) return nada('O pedido ' + resposta.pedido + ' tem modos diferentes. Confira.');
-  return doPedido.map(l => ({ json: { atualizar: true, id: l.id, status: 'PEGO', motivo: '', orcamento: t(l.orcamento), telefone: t(l.telefone), resposta } }));
+  return doPedido.map(l => ({ json: { atualizar: true, id: l.id, status: 'PEGO', motivo: '', orcamento: t(l.orcamento), preco: t(l.preco), telefone: t(l.telefone), resposta } }));
 }
 if (b.acao === 'resultado' && ['FEITO', 'PAROU'].includes(b.resultado)) {
   const minhas = linhas.filter(l => l.status === 'PEGO' && t(l.pedido) === t(b.pedido));
   if (!minhas.length) return [{ json: { atualizar: false, resposta: { ok: false, motivo: 'Esse pedido nao esta com o robo.' } } }];
   const k = o => [t(o.requisicao), t(o.serie), t(o.capsulas), t(o.potes)].join('-'); // a mesma formula pode vir em quantidades diferentes
   const orc = {}; for (const o of (Array.isArray(b.orcamentos) ? b.orcamentos : [])) orc[k(o)] = t(o.orcamento).replace(/\D/g, '');
+  const pre = {}; for (const o of (Array.isArray(b.orcamentos) ? b.orcamentos : [])) if (/^\d{1,6}\.\d\d$/.test(t(o.preco))) pre[k(o)] = t(o.preco); // preco final lido na tela
   // O telefone sai da tabela quando o pedido termina.
-  return minhas.map(l => ({ json: { atualizar: true, id: l.id, status: b.resultado, motivo: t(b.detalhe).slice(0, 300), orcamento: orc[k(l)] || t(l.orcamento), telefone: '', resposta: { ok: true } } }));
+  return minhas.map(l => ({ json: { atualizar: true, id: l.id, status: b.resultado, motivo: t(b.detalhe).slice(0, 300), orcamento: orc[k(l)] || t(l.orcamento), preco: pre[k(l)] || t(l.preco), telefone: '', resposta: { ok: true } } }));
 }
 return [{ json: { atualizar: false, resposta: { ok: false, motivo: 'Pedido do robo que eu nao conheco.' } } }];

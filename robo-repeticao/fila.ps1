@@ -3,8 +3,9 @@
 # .\fila.ps1                    so ensaia, mesmo que a fila peca para gravar ou enviar
 # .\fila.ps1 -Gravar            pode gravar, nunca envia
 # .\fila.ps1 -Gravar -Enviar    pode gravar e enviar. Pede uma confirmacao no comeco, que vale para toda a sessao
+# .\fila.ps1 -Gravar -Enviar -Aprovar    tambem da entrada nas formulas ja pagas (cria a requisicao)
 # -Uma: atende um pedido e termina. Se um pedido parar, a fila inteira para: a tela precisa de uma pessoa.
-param([switch]$GuardarChave, [switch]$Gravar, [switch]$Enviar, [switch]$Uma, [int]$Intervalo = 30)
+param([switch]$GuardarChave, [switch]$Gravar, [switch]$Enviar, [switch]$Aprovar, [switch]$Uma, [int]$Intervalo = 30)
 $ErrorActionPreference = 'Stop'
 $arqChave = Join-Path $PSScriptRoot 'chave-fila.txt'; $registro = Join-Path $PSScriptRoot 'registro.csv'
 $eu = (Get-Process -Id $PID).Path
@@ -25,23 +26,28 @@ function Chama($corpo) {
     Invoke-RestMethod -Uri $url -Method Post -Headers @{ 'X-Alma-Fila' = $texto } -ContentType 'application/json' -Body ($corpo | ConvertTo-Json -Depth 5 -Compress) -TimeoutSec 30
 }
 function Confere($p) { # o que chega da rede e conferido antes de virar fila.csv
-    if ("$($p.pedido)" -notmatch '^\d{6,10}$' -or "$($p.telefone)" -notmatch '^\d{10,11}$' -or @('ensaio', 'gravar', 'enviar') -notcontains $p.modo -or !@($p.formulas).Count) { throw 'A fila devolveu um pedido incompleto.' }
+    if ("$($p.pedido)" -notmatch '^\d{6,10}$' -or "$($p.telefone)" -notmatch '^\d{10,11}$' -or @('ensaio', 'gravar', 'enviar', 'aprovar') -notcontains $p.modo -or !@($p.formulas).Count) { throw 'A fila devolveu um pedido incompleto.' }
     foreach ($f in @($p.formulas)) {
-        if ("$($f.requisicao)" -notmatch '^\d{1,9}$' -or "$($f.serie)" -notmatch '^\d$' -or "$($f.cliente)" -notmatch '^\d+$' -or "$($f.capsulas)" -notmatch '^\d{0,3}$' -or "$($f.potes)" -notmatch '^\d{0,2}$' -or "$($f.original)" -notmatch '^([A-Z]{1,4}(/\d{1,4}(\.\d+)?){3})?$' -or "$($f.desconto)" -notmatch '^\d{0,2}$' -or "$($f.precoantes)" -notmatch '^(\d{1,6}(\.\d{1,2})?)?$' -or "$($f.qsp)" -cnotmatch '^[SN]$') { throw 'A fila devolveu uma formula incompleta.' }
+        if ($p.modo -eq 'aprovar') {
+            if ("$($f.orcamento)" -notmatch '^\d{1,9}$' -or "$($f.cliente)" -notmatch '^\d+$' -or "$($f.preco)" -notmatch '^\d{1,6}\.\d\d$' -or "$($f.retirada)" -notmatch '^\d\d/\d\d/\d{4} \d\d:\d\d$') { throw 'A fila devolveu uma aprovacao incompleta.' }
+            continue
+        }
+        if ("$($f.requisicao)" -notmatch '^\d{1,9}$' -or "$($f.serie)" -notmatch '^\d$' -or "$($f.cliente)" -notmatch '^\d+$' -or "$($f.capsulas)" -notmatch '^\d{0,3}$' -or "$($f.potes)" -notmatch '^\d{0,2}$' -or "$($f.original)" -notmatch '^([A-Z]{1,4}(/\d{1,4}(\.\d+)?){3})?$' -or "$($f.desconto)" -notmatch '^\d{0,2}$' -or "$($f.precoantes)" -notmatch '^(\d{1,6}(\.\d{1,2})?)?$' -or "$($f.precopago)" -notmatch '^(\d{1,6}(\.\d{1,2})?)?$' -or "$($f.qsp)" -cnotmatch '^[SN]$') { throw 'A fila devolveu uma formula incompleta.' }
     }
 }
 
 try {
     if ($Enviar -and !$Gravar) { throw '-Enviar so vale junto com -Gravar.' }
+    if ($Aprovar -and !$Enviar) { throw '-Aprovar so vale junto com -Gravar -Enviar.' }
     $url = ''; foreach ($l in Get-Content (Join-Path $PSScriptRoot 'config.txt')) { if ($l -match '^\s*fila_url\s*=\s*(\S+)\s*$') { $url = $Matches[1] } }
     if ($url -notmatch '^https://' -and $url -notmatch '^http://127\.0\.0\.1[:/]') { throw 'Falta o fila_url no config.txt (tem de ser https).' }
     if (!(Test-Path $arqChave)) { throw 'Falta a chave. Rode: .\fila.ps1 -GuardarChave' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     if ($Gravar) {
-        $senha = if ($Enviar) { 'GRAVAR E ENVIAR' } else { 'GRAVAR' }
+        $senha = if ($Aprovar) { 'GRAVAR, ENVIAR E APROVAR' } elseif ($Enviar) { 'GRAVAR E ENVIAR' } else { 'GRAVAR' }
         if ((Read-Host "Esta sessao podera $senha sozinha todos os pedidos da fila. Digite $senha para seguir") -cne $senha) { Write-Host 'Cancelado.'; exit 1 }
     }
-    Diz "Fila ligada. Pode: $(if ($Enviar) { 'gravar e enviar' } elseif ($Gravar) { 'gravar, sem enviar' } else { 'so ensaiar' })."
+    Diz "Fila ligada. Pode: $(if ($Aprovar) { 'gravar, enviar e aprovar' } elseif ($Enviar) { 'gravar e enviar' } elseif ($Gravar) { 'gravar, sem enviar' } else { 'so ensaiar' })."
     $ultimo = ''; $falhas = 0
     while ($true) {
         if (Test-Path (Join-Path $PSScriptRoot 'PARAR.txt')) { Diz 'Achei o PARAR.txt. Fim.'; exit 0 }
@@ -53,11 +59,26 @@ try {
             Start-Sleep -Seconds $Intervalo; continue
         }
         $ultimo = ''; Confere $p
+        if ($p.modo -eq 'aprovar') { # formula ja paga: um orcamento por vez. Se um parar, os outros nao comecam.
+            $feitas = 0; $codigo = 0
+            foreach ($f in @($p.formulas)) {
+                Diz "Pedido $($p.pedido), orcamento $($f.orcamento): $(if ($Aprovar) { 'dar entrada' } else { 'so ensaiar a entrada' })"
+                $a = @("$($p.pedido)", '-Orcamento', "$($f.orcamento)", '-Cliente', "$($f.cliente)", '-Valor', "$($f.preco)", '-Retirada', "$($f.retirada)", '-PelaFila'); if ($Aprovar) { $a += '-Valendo' }
+                & $eu -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'aprova.ps1') @a
+                $codigo = $LASTEXITCODE; if ($codigo -eq 0 -or $codigo -eq 5) { $feitas++ }; if ($codigo -ne 0) { break }
+            }
+            $tudo = $feitas -eq @($p.formulas).Count
+            $detalhe = if (!$Aprovar) { "Entrada so ensaiada: $feitas de $(@($p.formulas).Count). NADA APROVADO." } else { "ENTRADA: $feitas de $(@($p.formulas).Count) aprovado(s)." }
+            $r = $null; foreach ($n in 1..5) { try { $r = Chama @{ acao = 'resultado'; pedido = "$($p.pedido)"; resultado = $(if ($tudo -and $Aprovar) { 'FEITO' } else { 'PAROU' }); orcamentos = @(); detalhe = $detalhe }; break } catch { Diz "Nao consegui anotar o resultado ($n de 5)."; Start-Sleep -Seconds ([Math]::Min($Intervalo, 10)) } }
+            if ($codigo -ne 0) { throw "O pedido $($p.pedido) parou na entrada da formula. $detalhe Uma pessoa confere a tela." }
+            if ($r.ok -ne $true) { throw "A entrada do pedido $($p.pedido) terminou, mas a fila nao anotou. Corrija na tabela antes de continuar." }
+            Diz $detalhe; if ($Uma) { exit 0 }; continue
+        }
         # Vale o menor entre o que a fila pede e o que esta sessao pode fazer.
         $modo = 'ensaio'; if ($Gravar -and $p.modo -ne 'ensaio') { $modo = 'gravar' }; if ($Enviar -and $p.modo -eq 'enviar') { $modo = 'enviar' }
         Diz "Pedido $($p.pedido), $(@($p.formulas).Count) formula(s), modo: $modo"
         # Controlado, cadastro e cliente do pedido ja foram conferidos no banco: a fila so entrega linha PRONTO.
-        $linhas = @('pedido;requisicao;serie;cliente;cliente_pedido;itens_controlados;itens_sem_cadastro;capsulas;potes;original;desconto;precoantes;qsp') + @($p.formulas | ForEach-Object { "$($p.pedido);$($_.requisicao);$($_.serie);$($_.cliente);$($_.cliente);0;0;$($_.capsulas);$($_.potes);$($_.original);$($_.desconto);$($_.precoantes);$($_.qsp)" })
+        $linhas = @('pedido;requisicao;serie;cliente;cliente_pedido;itens_controlados;itens_sem_cadastro;capsulas;potes;original;desconto;precoantes;precopago;qsp') + @($p.formulas | ForEach-Object { "$($p.pedido);$($_.requisicao);$($_.serie);$($_.cliente);$($_.cliente);0;0;$($_.capsulas);$($_.potes);$($_.original);$($_.desconto);$($_.precoantes);$($_.precopago);$($_.qsp)" })
         Set-Content (Join-Path $PSScriptRoot 'fila.csv') $linhas -Encoding ASCII
         $resto = @("$($p.pedido)", '-Telefone', "$($p.telefone)", '-PelaFila'); if ($modo -ne 'ensaio') { $resto += '-Gravar' }; if ($modo -eq 'enviar') { $resto += '-Enviar' }
         $comecou = (Get-Date).AddSeconds(-1)
@@ -66,7 +87,7 @@ try {
 
         $orc = @(); if ($modo -ne 'ensaio' -and (Test-Path $registro)) {
             $gravadas = @(Import-Csv $registro -Delimiter ';' -Encoding UTF8 | Where-Object { $_.pedido -eq "$($p.pedido)" -and $_.situacao -eq 'GRAVADO' })
-            $orc = @(foreach ($f in @($p.formulas)) { $g = @($gravadas | Where-Object { $_.requisicao -eq "$($f.requisicao)" -and $_.serie -eq "$($f.serie)$(if ("$($f.capsulas)$($f.potes)") { "/$($f.capsulas)/$($f.potes)" })" }) | Select-Object -Last 1; if ($g) { @{ requisicao = "$($f.requisicao)"; serie = "$($f.serie)"; capsulas = "$($f.capsulas)"; potes = "$($f.potes)"; orcamento = $g.orcamento } } })
+            $orc = @(foreach ($f in @($p.formulas)) { $g = @($gravadas | Where-Object { $_.requisicao -eq "$($f.requisicao)" -and $_.serie -eq "$($f.serie)$(if ("$($f.capsulas)$($f.potes)") { "/$($f.capsulas)/$($f.potes)" })" }) | Select-Object -Last 1; if ($g) { @{ requisicao = "$($f.requisicao)"; serie = "$($f.serie)"; capsulas = "$($f.capsulas)"; potes = "$($f.potes)"; orcamento = $g.orcamento; preco = ("$($g.preco)" -replace '[^\d,]', '') -replace ',', '.' } } })
         }
         $entrega = ''; $enviados = Join-Path $PSScriptRoot 'enviados.csv'
         if ($modo -eq 'enviar' -and (Test-Path $enviados)) { $u = @(Get-Content $enviados | Where-Object { $_ -like "*;$($p.pedido);*" })[-1]; if ($u -and [datetime]$u.Substring(0, 19) -ge $comecou -and $u -match ';(ENTREGUE|NAO_ENTREGUE|SEM_CONFIRMACAO)$') { $entrega = " Mensagem: $($Matches[1])." } }

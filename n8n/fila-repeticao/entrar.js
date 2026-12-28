@@ -1,12 +1,14 @@
 // Entrada da fila. Outro fluxo deste n8n manda o payload { pedido, modo, formulas: [{ requisicao, serie, editaveis: { quantidade, potes } }] }. Entra tudo junto ou nada.
 // Editavel: so quantidade e potes (vazio = igual; Ricardo, 26/12). Todo o resto e travado: cliente, doses, forma e Q.S.P. vem do banco.
 // Qualquer outro campo no payload recusa o pedido inteiro.
-// So aceita modo ensaio. Gravar e enviar dependem do ok do Ricardo e nao passam por aqui.
+// Modo ensaio para qualquer pedido. Modo enviar so para os pedidos desta lista, que so entram aqui com o ok do Ricardo (teste no numero dele).
+const PODE_ENVIAR = [];
 const b = $('Quem chama').first().json || {};
 const t = v => String(v ?? '').trim();
 const nao = motivo => [{ json: { ok: false, motivo } }];
 const formulas = Array.isArray(b.formulas) ? b.formulas : [];
-if (t(b.modo) !== 'ensaio') return nao('So aceito modo ensaio.');
+const modo = t(b.modo);
+if (modo !== 'ensaio' && !(modo === 'enviar' && PODE_ENVIAR.includes(t(b.pedido)))) return nao('Este pedido so pode entrar em modo ensaio.');
 if (!/^\d{6,10}$/.test(t(b.pedido))) return nao('Numero do pedido invalido.');
 if (!formulas.length || formulas.length > 5) return nao('Mande de 1 a 5 formulas.');
 if (formulas.some(f => !f || !/^\d{1,9}$/.test(t(f.requisicao)) || !/^\d$/.test(t(f.serie)))) return nao('Requisicao ou serie invalida.');
@@ -19,4 +21,4 @@ const chaves = formulas.map(f => Number(t(f.requisicao)) + '-' + t(f.serie) + '-
 if (new Set(chaves).size !== chaves.length) return nao('A mesma formula veio duas vezes, com a mesma quantidade.');
 const aberta = $input.all().map(i => i.json).find(l => l.id && t(l.pedido) === t(b.pedido) && ['NOVO', 'PRONTO', 'PEGO'].includes(l.status));
 if (aberta) return nao('Este pedido ja esta na fila.');
-return formulas.map(f => ({ json: { ok: true, pedido: t(b.pedido), requisicao: String(Number(t(f.requisicao))), serie: t(f.serie), capsulas: t(ed(f).quantidade), potes: t(ed(f).potes), modo: 'ensaio', status: 'NOVO' } }));
+return formulas.map(f => ({ json: { ok: true, pedido: t(b.pedido), requisicao: String(Number(t(f.requisicao))), serie: t(f.serie), capsulas: t(ed(f).quantidade), potes: t(ed(f).potes), modo, status: 'NOVO' } }));

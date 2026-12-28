@@ -4,7 +4,7 @@ W=${1:-wine}; SO=${2:-.}; cd "$(dirname "$0")"; T=$(mktemp -d); falhas=0
 mcs -langversion:5 -target:winexe -r:System.Windows.Forms -r:System.Drawing -out:$T/Falso.exe Falso.cs || exit 1
 mcs -langversion:5 -out:$T/Roda.exe Roda.cs ../Robo.cs || exit 1
 mcs -langversion:5 -main:Junto -r:System.Windows.Forms -r:System.Drawing -out:$T/Junto.exe Junto.cs Falso.cs Roda.cs ../Robo.cs || exit 1
-caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex) [registro.csv] [capsulas,potes,original ou -] [serie:qsp,...  C no fim = controlada] [desconto/precoantes]
+caso() { # nome cenario modo controlados clientePedido codigoEsperado deveTer(regex) naoDeveTer(regex) [registro.csv] [capsulas,potes,original ou -] [serie:qsp,...  C no fim = controlada] [desconto/precoantes/precopago]
   [[ $1 =~ $SO ]] || return
   local d=$T/$1; mkdir -p $d; [ -n "$9" ] && cp "$9" $d/registro.csv
   local prog=Roda.exe; if [[ $3 == escolh* || $3 == aprov* ]]; then prog="Junto.exe $2 Z:$d/tela.log"; else $W $T/Falso.exe $2 "Z:$d/tela.log" </dev/null >/dev/null 2>&1 & sleep 3; fi
@@ -64,6 +64,12 @@ caso subiu normal gravar 0 53 0 'PRECO: fora da faixa: antes R. 150.00, agora R.
 caso caiu normal gravar 0 53 0 'PRECO: fora da faixa' 'PAREI|desconto=[^0]' '' - '' 25/240.00
 caso sempreco normal gravar 0 53 0 'PRECO: nao tenho o preco' 'PAREI|desconto=[^0]' '' - '' 25/
 caso descontoalto normal gravar 0 53 1 'acima do limite' 'req=|GRAVOU' '' - '' 41/180.00
+caso mantem normal gravar 0 53 0 'final=R.135,00' 'PAREI|PRECO:' '' - '' 25/180.00/135.00
+caso mantemsubiu normal gravar 0 53 0 'desconto=60(.00|,00)?.*final=R.120,00' 'PAREI|PRECO:' '' - '' 25/160.00/120.00
+caso mantemsemdesconto normal gravar 0 53 0 'final=R.170,00' 'PAREI|PRECO:' '' - '' 0/170.00/170.00
+caso mantemcentavos normal gravar 0 53 0 'final=R.125,00' 'PAREI|PRECO:' '' - '' 30/180.00/125.90
+caso mantemmenor normal gravar 0 53 0 'final=R.180,00' 'PAREI|PRECO:' '' - '' 0/200.00/190.00
+caso mantemalto normal gravar 0 53 0 'PRECO: manter o valor pago daria desconto acima' 'PAREI|desconto=[^0]' '' - '' 40/160.00/96.00
 caso descontorecusado descontorecusado gravar 0 53 1 'pode ja ter sido gravado' 'GRAVADO;' '' - '' 25/180.00
 caso qspsim normal gravar 0 53 0 'Componente=Sim' 'PAREI|Componente=N' '' - 0:S
 caso qspnao normal gravar 0 53 0 'Componente=N' 'PAREI|Componente=Sim' '' - 0:N

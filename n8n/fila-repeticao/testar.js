@@ -36,3 +36,9 @@ r=dj([L(1),L(2,{requisicao:'101',capsulas:'120'})],[A(1),A(2)]); assert(r.every(
 r=en({...B,formulas:[{requisicao:'1',serie:'0',editaveis:{quantidade:60}},{requisicao:'1',serie:'0',editaveis:{quantidade:90}}]}); assert(r.length==2&&r[1].capsulas=='90'); assert(en({...B,formulas:[{requisicao:'1',serie:'0',editaveis:{quantidade:60}},{requisicao:'1',serie:'0',editaveis:{quantidade:60}}]})[0].ok===false);
 r=at({acao:'resultado',pedido:'10718046',resultado:'FEITO',orcamentos:[{requisicao:'101',serie:'0',capsulas:'60',potes:'',orcamento:'7'},{requisicao:'101',serie:'0',capsulas:'90',potes:'',orcamento:'8'}]},[P(1,{status:'PEGO',capsulas:'60'}),P(2,{status:'PEGO',requisicao:'101',capsulas:'90'})]); assert(r[0].orcamento=='7'&&r[1].orcamento=='8');
 console.log('variacoes ok');
+r=dj([L(1),L(2,{requisicao:'5',potes:'2'}),L(3,{requisicao:'6'})],[A(1,{PRCOBR:180,VRDSC:45}),A(2,{PRCOBR:100,VRDSC:10}),A(3)]); assert.deepEqual(r.map(x=>x.precopago),['135.00','180.00','']);
+r=at({acao:'pegar'},[P(1,{precopago:'135.00'})]); assert(r[0].resposta.formulas[0].precopago=='135.00');
+r=at({acao:'pegar'},[P(1,{modo:'aprovar',orcamento:'246',preco:'135.00',retirada:'30/12/2026 16:00'})]); assert.deepEqual(r[0].resposta.formulas,[{orcamento:'246',cliente:'53',preco:'135.00',retirada:'30/12/2026 16:00'}]); assert(r[0].preco=='135.00');
+r=at({acao:'resultado',pedido:'10718046',resultado:'FEITO',orcamentos:[{requisicao:'101',serie:'0',orcamento:'246',preco:'135.00'}]},[P(1,{status:'PEGO'})]); assert(r[0].preco=='135.00');
+r=at({acao:'resultado',pedido:'10718046',resultado:'FEITO',orcamentos:[]},[P(1,{status:'PEGO',orcamento:'246',preco:'135.00'})]); assert(r[0].preco=='135.00'&&r[0].orcamento=='246');
+console.log('valor mantido e entrada ok');

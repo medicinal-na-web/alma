@@ -1,7 +1,9 @@
 // MONAREPETE 2 - depois que o robo entrega o orcamento: conferencia, CPF, Pagamento 1, link pago e entrada da formula.
 // So decide e escreve o texto. Nao envia, nao muda status e nao aprova: devolve "comando" para quem executa.
 // Regras do Ricardo de 28/12 16h24-16h25: conferir o orcamento em detalhe -> 2 ultimos digitos do CPF -> Pagamento 1 (dispara o link) -> pago = entrada na formula.
-// CPF que nao confere ou nao cadastrado = vendedor. Desconto, mudanca, duvida = vendedor.
+// CPF que nao confere ou nao cadastrado = vendedor. Mudanca, duvida, forma de pagamento = vendedor.
+// Valor (28/12 16h58): a Monica avisa que manteve o valor do ultimo pedido. 1o pedido de desconto = diz que ja esta mantendo; insistiu = vendedor.
+// c.valor_mantido: 'igual' | 'proporcional' (mudou a quantidade) | 'menor' | vazio (nao da para afirmar: nao fala e desconto vai ao vendedor).
 // Etapas: neg_confere -> neg_cpf_lendo -> neg_cpf -> neg_link -> neg_entrada -> fim
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -11,7 +13,16 @@ const T = {
     'O seu orçamento já está aqui em cima 😊 Dá uma conferida em cada detalhe: os ativos, as doses, a quantidade e o valor.\n\nEstá tudo certo pra seguir com o pagamento?',
     'Prontinho, te enviei o orçamento! Confere pra mim, por favor, a fórmula, as doses, a quantidade e o valor.\n\nSe estiver tudo certinho, me avisa que eu sigo com o link de pagamento 😊',
     'Seu orçamento chegou aí 😊 Antes de seguir, olha com atenção os ativos, as doses, a quantidade e o valor.\n\nPosso preparar o link de pagamento?'],
+  valor: { // so sai quando e verdade
+    igual: ['Mantive pra você o mesmo valor do seu último pedido.', 'O valor ficou o mesmo do seu último pedido, mantive pra você.'],
+    proporcional: ['Mantive pra você as mesmas condições de valor do seu último pedido, já na quantidade nova.'],
+    menor: ['O valor ficou até um pouco menor que o do seu último pedido.'] },
+  mantem: {
+    igual: ['Entendo! Esse já é o mesmo valor da sua última negociação, que eu mantive pra você 😊'],
+    proporcional: ['Entendo! Esse valor já segue as mesmas condições da sua última negociação, que eu mantive pra você 😊'],
+    menor: ['Entendo! Esse valor já ficou menor que o da sua última negociação 😊'] },
   deNovo: ['Só pra eu ter certeza: você conferiu e o orçamento está certo? Com o seu sim, eu sigo com o link de pagamento.', 'Me confirma, por favor: a fórmula, a quantidade e o valor estão certos? Se sim, já sigo com o link de pagamento.'],
+  segue: ['Posso seguir com o link de pagamento?', 'Posso preparar o seu link de pagamento?'],
   espera: ['Claro! Quando você conferir, me avisa por aqui que eu sigo com o link de pagamento 😊', 'Sem problema! Assim que olhar, me fala por aqui e eu preparo o link de pagamento 😊'],
   cpf: [f => `Que bom! Pra enviar o link com segurança, só preciso confirmar o seu cadastro: o CPF termina em *${f}*?`, f => `Perfeito! Antes do link, uma confirmação de segurança: os dois últimos números do seu CPF são *${f}*?`],
   cpfDeNovo: [f => `É só pra confirmar que o link vai no cadastro certo 😊 Os dois últimos números do seu CPF são *${f}*?`],
@@ -26,12 +37,15 @@ const T = {
 };
 const PRECO = /\b(descont\w*|car[ao]s?|carinh[ao]|salgad[ao]|abaix\w*|negoci\w*|melhor(ar)? (o )?(preco|valor)|menor (preco|valor)|parcel\w*|vezes|pix|boleto|cartao|dinheiro|valor (alto|diferente|errado)|mais barato|preco|cupom|promocao|frete)\b/;
 const MUDA = /\b(mud(ar|a|ei)|troc(ar|a)|alter(ar|a)|aument\w*|diminu\w*|tir(ar|a)|acrescent\w*|inclu\w*|adicion\w*|corrig\w*|errad[ao]s?|errou|faltou|faltando|falta|diferente|em vez|ao inves|menos|mais (um|uma|capsula|pote|dose)|outra (dose|quantidade|formula)|so (um|uma|dois|duas|o|a) |dose|mg|\d+ (capsulas?|potes?|doses?|saches?|frascos?|unidades?))\b/;
+// Pedido de preco menor. Parcelar, pix e valor errado nao entram: seguem para o vendedor.
+const DESCONTO = /\b(((so )?mais )?(um |algum )?descont\w*|car[ao]s?|carinh[ao]|salgad[ao]|abaix\w*|negoci\w*|melhor(ar)?( o| um)? (preco|valor)|menor (preco|valor)|(preco|valor) (melhor|menor|alto)|mais (barato|em conta)|cupom|promocao|(por|pouco|pouquinho) menos|menos um pouc\w*|diminu\w* (o )?(preco|valor))\b/g;
+const FORMA = /\b(parcel\w*|vezes|pix|boleto|cartao|dinheiro|frete|(valor|preco) (diferente|errado))\b/;
 const DEPOIS = /\b(depois|mais tarde|amanha|ja (vejo|olho|confiro|te (falo|aviso|respondo))|vou (ver|olhar|conferir|verificar|analisar|pensar)|um (minuto|momento|minutinho|instante)|deixa eu (ver|olhar)|daqui a pouco)\b/;
 const DESISTE = /\b(desist\w*|cancel\w*|nao (quero|vou querer|preciso) mais|nao vou (querer|fazer|comprar)|deixa pra la|deixa quieto)\b/;
 const NAO = /\b(nao|n|negativo|incorreto)\b/;
 const SIM = /\b(sim|s|isso|exato|exatamente|correto|corretissimo|certo|certinho|confirm\w*|confere|conferi|conferido|pode|perfeito|ok|okay|blz|beleza|positivo|fechado|aprovad[ao]|aprovo|manda|envia|quero|vamos|bora|claro|show|otimo|uhum|aham|de acordo)\b/;
 // So estas palavras podem acompanhar o sim. Sobrou outra coisa = nao e um sim limpo.
-const LIVRES = new Set('sim s isso mesmo exato exatamente correto corretissimo certo certa certinho certinha confirmo confirmado confirmada confirma confirmar confere conferi conferido conferida pode perfeito perfeita ok okay blz beleza positivo fechado aprovado aprovada aprovo manda mandar envia enviar quero vamos bora claro show otimo uhum aham acordo de do da o a os as e eu esta estao ta tudo ja ser sendo seguir prosseguir continuar fazer gerar preparar link pagamento pagar por favor pfv pra para mim me meu minha orcamento formula valor doses dose quantidade com que esse essa este obrigado obrigada brigada bom boa dia tarde noite oi ola termina terminam final finais em sao os dois ultimos numeros digitos cpf nesse valeu ai la aqui'.split(' '));
+const LIVRES = new Set('sim s isso mesmo exato exatamente correto corretissimo certo certa certinho certinha confirmo confirmado confirmada confirma confirmar confere conferi conferido conferida pode perfeito perfeita ok okay blz beleza positivo fechado aprovado aprovada aprovo manda mandar envia enviar quero vamos bora claro show otimo uhum aham acordo de do da o a os as e eu esta estao ta tudo ja ser sendo seguir prosseguir continuar fazer gerar preparar link pagamento pagar por favor pfv pra para mim me meu minha orcamento formula valor doses dose quantidade com que esse essa este obrigado obrigada brigada bom boa dia tarde noite oi ola termina terminam final finais em sao os dois ultimos numeros digitos cpf nesse valeu ai la aqui bem entao entendi joia ne'.split(' '));
 const emoji = s => /^[\s👍👌✅🙏😊🙂😀😃😄❤️♥️🏻🏼🏽🏾🏿!.]*(👍|👌|✅)[\s👍👌✅🙏😊🙂😀😃😄❤️♥️🏻🏼🏽🏾🏿!.]*$/u.test(s);
 const palavras = t => t.replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean);
 const simLimpo = (bruto, t, soltos = []) => emoji(bruto) || (SIM.test(t) && !NAO.test(t) && !/\?/.test(t) && palavras(t).every(w => LIVRES.has(w) || soltos.includes(w)));
@@ -49,16 +63,18 @@ function negocia(c) {
   if (ev === 'orcamento_entregue') {
     if (et && et !== 'neg_confere') return calado('evento_fora_de_hora');
     if (!(cent(c.total) > 0)) return avisa('orcamento_sem_valor');
-    return r('pedir_conferencia', { resposta: pick(T.confere), etapa_depois: 'neg_confere', perguntou: 0 });
+    if (c.varias_opcoes) return vend('varias_opcoes'); // o link soma o pedido inteiro: antes e preciso cancelar o que ele nao escolheu
+    return r('pedir_conferencia', { resposta: c.valor_mantido ? pick(T.confere).replace('\n\n', '\n\n' + pick(T.valor[c.valor_mantido]) + '\n\n') : pick(T.confere), etapa_depois: 'neg_confere', perguntou: 0 });
   }
+  if (ev === 'orcamento_nao_saiu') return avisa(c.motivo_fila || 'robo_nao_entregou_o_orcamento');
   if (ev === 'cpf_lido') {
     if (et !== 'neg_cpf_lendo') return calado('evento_fora_de_hora');
     if (c.erro) return vend('cadastro_nao_lido');
     if (!/^\d{2}$/.test(String(c.finais || ''))) return vend('cpf_nao_cadastrado', 'semCpf');
     return r('perguntar_cpf', { resposta: pick(T.cpf)(c.finais), etapa_depois: 'neg_cpf', perguntou: 0 });
   }
-  if (ev === 'status_mudou') return et !== 'neg_link' ? calado('evento_fora_de_hora') : c.ok ? calado('esperando_o_link') : avisa('pagamento_1_falhou');
-  if (ev === 'link_nao_saiu') return et === 'neg_link' ? avisa('link_nao_saiu_em_15_min') : calado('evento_fora_de_hora');
+  if (ev === 'status_mudou') return et !== 'neg_link' ? calado('evento_fora_de_hora') : c.ok ? r('avisar_link', { resposta: pick(T.link) }) : vend('pagamento_1_falhou');
+  if (ev === 'link_nao_saiu') return et === 'neg_link' ? avisa('link_nao_saiu_em_30_min') : calado('evento_fora_de_hora');
   if (ev === 'pago') {
     if (et !== 'neg_link') return calado('evento_fora_de_hora'); // aviso repetido nunca aprova duas vezes
     if (!c.orcamentos || !c.orcamentos.length) return avisa('pago_sem_orcamento_guardado');
@@ -74,9 +90,15 @@ function negocia(c) {
   if (c.anexo) return vend('mandou_arquivo');
   if (!t) return calado('sem_texto');
 
+  if (DESISTE.test(t)) return vend('desistiu');
+  const semDesconto = t.replace(DESCONTO, ' ');
+  if (semDesconto !== t && !FORMA.test(t) && !MUDA.test(semDesconto)) {
+    if (!T.mantem[c.valor_mantido]) return vend('desconto_sem_valor_anterior', 'preco');
+    if (c.pediu_desconto >= 1) return vend('insistiu_no_desconto', 'preco');
+    return r('manter_valor', { pediu_desconto: 1, resposta: pick(T.mantem[c.valor_mantido]) + '\n\n' + (et === 'neg_cpf' ? pick(T.cpfDeNovo)(c.finais) : pick(T.segue)) });
+  }
   if (et === 'neg_confere') {
-    if (DESISTE.test(t)) return vend('desistiu');
-    if (PRECO.test(t)) return vend('preco_desconto_ou_forma_de_pagamento', 'preco');
+    if (PRECO.test(t)) return vend('preco_ou_forma_de_pagamento', 'preco');
     if (simLimpo(bruto, t)) return r('ler_cpf', { comando: { tipo: 'ler_cpf', pedido: c.pedido }, etapa_depois: 'neg_cpf_lendo' });
     if (MUDA.test(t)) return vend('quer_mudar_o_orcamento', 'muda');
     if (/\?/.test(t)) return vend('duvida_sobre_o_orcamento');
@@ -89,11 +111,11 @@ function negocia(c) {
     const f = String(c.finais || ''), dig = t.replace(/\D/g, '');
     // Escreveu os numeros: valem so os 2 ultimos. O texto do CPF nunca sai daqui.
     if (dig.length === 2 && dig !== f) return vend('cpf_nao_confere', 'cpf');
-    if (dig.length > 2) return dig.length === 11 && dig.slice(-2) === f && !NAO.test(t) ? r('mudar_para_pagamento_1', { comando: { tipo: 'pagamento_1', pedido: c.pedido }, resposta: pick(T.link), etapa_depois: 'neg_link' }) : vend('cpf_nao_confere', 'cpf');
-    if ((dig === f && !NAO.test(t) && palavras(t).every(w => w === f || LIVRES.has(w))) || simLimpo(bruto, t, [f])) return r('mudar_para_pagamento_1', { comando: { tipo: 'pagamento_1', pedido: c.pedido }, resposta: pick(T.link), etapa_depois: 'neg_link' });
+    if (dig.length > 2) return dig.length === 11 && dig.slice(-2) === f && !NAO.test(t) ? r('mudar_para_pagamento_1', { comando: { tipo: 'pagamento_1', pedido: c.pedido }, etapa_depois: 'neg_link' }) : vend('cpf_nao_confere', 'cpf');
+    if ((dig === f && !NAO.test(t) && palavras(t).every(w => w === f || LIVRES.has(w))) || simLimpo(bruto, t, [f])) return r('mudar_para_pagamento_1', { comando: { tipo: 'pagamento_1', pedido: c.pedido }, etapa_depois: 'neg_link' });
     if (/\b(por ?que|pq|pra que|para que|seguro|golpe|golpista)\b/.test(t) && !(c.perguntou >= 1)) return r('explicar_cpf', { resposta: pick(T.cpfDeNovo)(f), perguntou: 1 });
     if (NAO.test(t) || /\b(errad[ao]|outro|diferente|mudou)\b/.test(t)) return vend('cpf_nao_confere', 'cpf');
-    if (PRECO.test(t)) return vend('preco_desconto_ou_forma_de_pagamento', 'preco');
+    if (PRECO.test(t)) return vend('preco_ou_forma_de_pagamento', 'preco');
     if (MUDA.test(t)) return vend('quer_mudar_o_orcamento', 'muda');
     if (/\?/.test(t) || c.perguntou >= 1) return vend('resposta_nao_entendida');
     return r('perguntar_de_novo', { resposta: pick(T.cpfDeNovo)(f), perguntou: 1 });

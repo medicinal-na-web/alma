@@ -14,6 +14,7 @@ let texto = novas.map(r => String(r.texto || '').trim()).filter(Boolean).join('\
 const fotos = novas.flatMap(r => { let f = r.fotos || []; if (typeof f === 'string') f = JSON.parse(f); return f; }).filter(u => /^https:\/\//.test(u || ''));
 if (!texto && !fotos.length) return [];
 let etapa = (ultima && ultima.etapa_depois) || 'inicio';
+if (/^neg_/.test(etapa)) return []; // conferencia, CPF, link e entrada: quem cuida e o ramo da negociacao
 if (etapa === 'repete_opcoes' && /repet/i.test(texto)) etapa = 'inicio';
 // Enquanto os orcamentos nao chegam, "obrigado" ou "ok" nao pedem resposta.
 if (etapa === 'repete_opcoes' && !fotos.length && !texto.toLowerCase().replace(/\b(ok|obrigad[oa]|brigad[oa]|valeu|certo|perfeito|beleza|blz|combinado|muito|aguardo|t[aá] bom|sim)\b/g, '').replace(/[^a-z0-9]/g, '')) return [];

@@ -5,7 +5,7 @@
 #       .\robo.ps1 escolher -Pedido <n> -Cancelar a,b -Ficam c [-Valendo]  -> so o escolher.ps1 usa. Sem -Valendo so ensaia
 #       .\robo.ps1 aprovar -Pedido <n> -Orcamento <n> -Cliente <n> -Valor 12.00 -Retirada "29/12/2026 16:00" [-Valendo]  -> orcamento pago vira requisicao. Sem -Valendo so ensaia
 # Repete todas as linhas da fila.csv do mesmo pedido: o da primeira linha, ou -Pedido <numero>. -Linha <n> faz so aquela linha.
-# -PeloCiclo: so o ciclo.ps1 usa. Ele ja pediu a confirmacao e o crm.ps1 acabou de abrir o pedido pelo numero, entao nao pergunta de novo.
+# -PeloCiclo: so o ciclo.ps1 e o aprova.ps1 usam. Ele ja pediu a confirmacao e o crm.ps1 acabou de abrir o pedido pelo numero, entao nao pergunta de novo.
 # Para parar no meio: Ctrl+C, ou crie um arquivo PARAR.txt nesta pasta.
 param([ValidateSet('ensaio','inspecionar','gravar','escolher','aprovar')][string]$Modo = 'ensaio', [int]$Linha = 0, [string]$Pedido = '', [string]$Pasta = $PSScriptRoot, [switch]$PeloCiclo, [string]$Cancelar = '', [string]$Ficam = '', [switch]$Valendo, [string]$Orcamento = '', [string]$Cliente = '', [string]$Valor = '', [string]$Retirada = '')
 $ErrorActionPreference = 'Stop'
@@ -46,11 +46,11 @@ if ($Modo -eq 'aprovar') {
     if (![datetime]::TryParseExact($Retirada, 'dd/MM/yyyy HH:mm', $inv, 'None', [ref]$quando)) { Write-Host 'Informe -Retirada como "29/12/2026 16:00".' -ForegroundColor Red; exit 2 }
     if ($Valor -notmatch '^\d{1,6}(\.\d{1,2})?$') { Write-Host 'Informe -Valor como 1180.50.' -ForegroundColor Red; exit 2 }
     $v = [decimal]::Parse($Valor, $inv)
-    if ($Valendo) {
+    if ($Valendo -and !$PeloCiclo) {
         $r = Read-Host "Isto APROVA o orcamento $Orcamento do pedido $Pedido, de R$ $Valor, com retirada em $Retirada, e cria uma requisicao real. Digite APROVAR para seguir"
         if ($r -cne 'APROVAR') { Write-Host 'Cancelado.'; exit 1 }
     }
-    $robo = New-Object Robo($cfg, $dizer, [Func[string,bool]] { param($s) (Read-Host ($s + ' (S/N)')) -match '^[sS]' })
+    $robo = New-Object Robo($cfg, $dizer, [Func[string,bool]] { param($s) if ($PeloCiclo -and $s -match 'O pedido aberto no MobyPharma e o \d+\?$') { return $true }; return ((Read-Host ($s + ' (S/N)')) -match '^[sS]') })
     if ($robo.Aprova($Pedido, $Orcamento, $Cliente, $v, $quando, [bool]$Valendo)) { exit 0 } else { exit 1 }
 }
 $fila = @(Import-Csv -Path (Join-Path $Pasta 'fila.csv') -Delimiter ';')
@@ -65,7 +65,7 @@ foreach ($f in $linhas) {
     $p.Cliente = $f.cliente; $p.ClientePedido = $f.cliente_pedido
     $p.ItensControlados = $f.itens_controlados; $p.ItensSemCadastro = $f.itens_sem_cadastro
     if ($f.PSObject.Properties['qsp']) { $p.Qsp = "$($f.qsp)".Trim().ToUpper() }
-    foreach ($c in 'Capsulas', 'Potes', 'Original', 'Desconto', 'PrecoAntes') { if ($f.PSObject.Properties[$c]) { $p.$c = "$($f.$c)".Trim() } }
+    foreach ($c in 'Capsulas', 'Potes', 'Original', 'Desconto', 'PrecoAntes', 'PrecoPago') { if ($f.PSObject.Properties[$c]) { $p.$c = "$($f.$c)".Trim() } }
     $formulas.Add($p)
     Write-Host "Pedido $($p.NumeroPedido), requisicao $($p.Requisicao)-$($p.Serie), capsulas: $(if ($p.Capsulas) { $p.Capsulas } else { 'iguais' }), potes: $(if ($p.Potes) { $p.Potes } else { 'iguais' }), Q.S.P.: $($p.Qsp), modo: $Modo"
 }

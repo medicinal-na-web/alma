@@ -1,0 +1,13 @@
+// So chega aqui depois de a linha estar guardada na tabela. Uma acao por linha. (no "O que fazer")
+const l = $input.first().json, cmd = JSON.parse(l.fila || '{}'), c = $('Monta contexto').first().json.ctx;
+if (cmd.tipo === 'pagamento_1') return [{ json: { fazer: 'pagamento_1', passo: 'pagamento_1', pedido: c.pedido } }];
+if (cmd.tipo === 'aprovar_orcamento') {
+  const m = String(cmd.retirada).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/); if (!m) return [];
+  const est = JSON.parse(l.candidatos_depois), feitas = $('Fila do pedido').all().map(i => i.json).filter(x => x.modo === 'enviar' && x.status === 'FEITO' && est.orcamentos.includes(x.orcamento));
+  if (feitas.length !== est.orcamentos.length) return [];
+  return feitas.map(x => ({ json: { fazer: 'aprovar', pedido: c.pedido, requisicao: x.requisicao, serie: x.serie, capsulas: x.capsulas || '', potes: x.potes || '', cliente: x.cliente, orcamento: x.orcamento, preco: x.preco, telefone: c.telefone.replace(/^55/, ''), retirada: `${m[3]}/${m[2]}/${m[1]} ${m[4]}` } }));
+}
+if (!l.resposta || !c.de) return [];
+let texto = l.resposta;
+if (texto.includes('§§')) { const f = String((($('CPF e Pagamento 1').first(0, 0) || {}).json || {}).finais || ''); if (!/^\d{2}$/.test(f)) return []; texto = texto.split('§§').join(f); }
+return [{ json: { fazer: 'enviar', envio_id: 'monarepete-neg-' + l.id, nrpedido: c.pedido, mobi_corpo: { para: c.telefone, de: c.de, texto } } }];

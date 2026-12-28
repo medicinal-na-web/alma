@@ -14,6 +14,8 @@ const daParaMudar = o => { const [u, v, c] = o.split('/'); return ['CAP', 'CP', 
 const DESCONTO_MAXIMO = 40; // mudar aqui e no config.txt do robo
 const desconto = a => Number(a.PRCOBR) > 0 ? Math.round(Number(a.VRDSC || 0) * 100 / Number(a.PRCOBR)) : 0;
 // Preco cheio de antes, proporcional ao que vai ser feito agora. Vazio = sem referencia: o robo grava e nao envia.
+// Ricardo, 28/12: o cliente paga o mesmo valor da ultima compra. Pago = cheio menos desconto (conferido no caixa em 28/12; o acrescimo nao entra).
+const precoPago = (a, l) => { const cheio = precoAntes(a, l); return cheio === '' ? '' : (Number(cheio) * (Number(a.PRCOBR) - Number(a.VRDSC || 0)) / Number(a.PRCOBR)).toFixed(2); };
 const precoAntes = (a, l) => {
   const o = original(a); if (!(Number(a.PRCOBR) > 0) || !o) return '';
   const [u, v, c, p] = o.split('/'); const base = Number(u === 'UN' && c !== '0' ? c : v);
@@ -39,7 +41,7 @@ const saida = linhas.map(l => {
   else if (t(l.capsulas) !== '' && !daParaMudar(original(a))) motivo = 'Quantidade em gramas ou ml nao e mudada pelo robo.';
   else if (desconto(a) > DESCONTO_MAXIMO) motivo = 'Desconto da ultima compra acima de ' + DESCONTO_MAXIMO + '%.';
   else if (!/^\d{10,11}$/.test(fone)) motivo = 'Pedido sem telefone valido.';
-  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), quanto: a ? quanto(a, l) : '', modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', desconto: a ? String(desconto(a)) : '', precoantes: a ? precoAntes(a, l) : '', telefone: fone };
+  return { id: l.id, pedido: t(l.pedido), chave: t(l.requisicao) + '-' + t(l.serie), quanto: a ? quanto(a, l) : '', modo: t(l.modo), motivo, cliente: a ? t(a.CLIENTE) : '', qsp: a ? t(a.QSP) : '', original: a ? original(a) : '', desconto: a ? String(desconto(a)) : '', precoantes: a ? precoAntes(a, l) : '', precopago: a ? precoPago(a, l) : '', telefone: fone };
 });
 for (const s of saida) {
   const mesmas = saida.filter(x => x.pedido === s.pedido);
@@ -47,8 +49,8 @@ for (const s of saida) {
   if (!s.motivo && mesmas.some(x => x.modo !== s.modo)) s.motivo = 'O pedido tem linhas com modos diferentes.';
 }
 return saida.map(s => {
-  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', original: '', desconto: '', precoantes: '', telefone: '' } };
+  if (saida.some(x => x.pedido === s.pedido && x.motivo === ESPERANDO) && !saida.some(x => x.pedido === s.pedido && x.motivo && x.motivo !== ESPERANDO)) return { json: { id: s.id, status: 'NOVO', motivo: ESPERANDO, cliente: '', qsp: '', original: '', desconto: '', precoantes: '', precopago: '', telefone: '' } };
   const outra = saida.find(x => x.pedido === s.pedido && x.motivo);
   const motivo = s.motivo || (outra ? 'Outra formula do mesmo pedido precisa do vendedor.' : '');
-  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, original: s.original, desconto: s.desconto, precoantes: s.precoantes, telefone: motivo ? '' : s.telefone } };
+  return { json: { id: s.id, status: motivo ? 'VENDEDOR' : 'PRONTO', motivo, cliente: s.cliente, qsp: s.qsp, original: s.original, desconto: s.desconto, precoantes: s.precoantes, precopago: s.precopago, telefone: motivo ? '' : s.telefone } };
 });

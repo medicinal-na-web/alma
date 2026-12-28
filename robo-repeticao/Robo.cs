@@ -23,6 +23,7 @@ public class Pedido
     public string Original = ""; // UNIDADE/VOLUME/CONTEM/POTES da requisicao, lido no banco (ex.: CAP/120/3/1). Obrigatorio para mudar
     public string Desconto = ""; // % inteiro da ultima compra (Ricardo, 26/12: repetir o desconto). Vazio ou 0 = sem desconto
     public string PrecoAntes = ""; // preco cheio da ultima compra, ja proporcional a quantidade e aos potes. Ex.: 180.00
+    public string PrecoPago = ""; // o que o cliente pagou (cheio menos desconto), proporcional. Ricardo, 28/12: manter esse valor. Vazio = repete so o %
     public bool Muda { get { return !string.IsNullOrEmpty(Capsulas) || !string.IsNullOrEmpty(Potes); } }
     // A mesma formula pode entrar no pedido em quantidades diferentes (Ricardo, 27/12): no registro a serie vira 4/60/2.
     public string SerieRegistro { get { return Muda ? Serie + "/" + Capsulas + "/" + Potes : Serie; } }
@@ -425,21 +426,24 @@ public class Robo
         if (c.Count == 0) return; // sem preco legivel, o ciclo.ps1 ja nao envia
         preco = Texto(c[c.Count - 1].H).Trim();
         decimal cheio = Reais(c[0]), antes = p.PrecoAntes == "" ? 0 : decimal.Parse(p.PrecoAntes, CultureInfo.InvariantCulture); int d = p.Desconto == "" ? 0 : int.Parse(p.Desconto);
+        decimal pago = string.IsNullOrEmpty(p.PrecoPago) ? 0 : decimal.Parse(p.PrecoPago, CultureInfo.InvariantCulture);
         string valores = "antes R$ " + antes.ToString("0.00", CultureInfo.InvariantCulture) + ", agora R$ " + cheio.ToString("0.00", CultureInfo.InvariantCulture) + ", sem desconto";
         if (antes <= 0) { Preco("nao tenho o preco da ultima compra"); return; }
         if (cheio > antes * (100 + cfg.PrecoSobe) / 100 || cheio < antes * (100 - cfg.PrecoCai) / 100) { Preco("fora da faixa: " + valores); return; }
         diz("Preco dentro da faixa: " + valores);
-        if (d == 0) return;
+        // Ricardo, 28/12: o cliente paga o mesmo valor da ultima compra, mesmo que a tabela tenha subido. Se hoje sai igual ou menor, vale o de hoje.
+        if (pago > 0 ? pago >= cheio : d == 0) return;
         if (c.Count != 6 || Reais(c[1]) != 0 || Reais(c[2]) != 0 || Reais(c[3]) != 0 || Reais(c[4]) != 0 || Reais(c[5]) != cheio || !c[4].Habilitado) { Preco("a tela do desconto nao esta como eu esperava"); return; }
         // Ricardo, 27/12: o preco final fica sem centavos. Por isso entra o desconto em R$, nao em %.
-        decimal quero = Math.Round(cheio * (100 - d) / 100, 0, MidpointRounding.AwayFromZero);
+        decimal quero = pago > 0 ? Math.Floor(pago) : Math.Round(cheio * (100 - d) / 100, 0, MidpointRounding.AwayFromZero); // nunca acima do que ele pagou
+        if (pago > 0 && cheio - quero > cheio * cfg.DescontoMaximo / 100) { Preco("manter o valor pago daria desconto acima de " + cfg.DescontoMaximo + "%: " + valores); return; }
         if (quero <= 0 || quero >= cheio) return; // valor pequeno demais: arredondado, nao sobra desconto
         Escreve(j, c[4], (cheio - quero).ToString("0.00", CultureInfo.InvariantCulture).Replace(".", ","));
         Postar(c[4].H, 0x100, new IntPtr(9), new IntPtr(1)); // Tab: o preco final so muda ao sair do campo em R$ (visto em 27/12)
         Thread.Sleep(cfg.PausaMs);
         Espera(delegate { var f = Frente(); if (f != null && f.H != j.H) throw new ParadaException("Apareceu uma tela ao dar o desconto: " + Descreve(f)); return f != null && Reais(c[5]) == quero; }, "o preco final de R$ " + quero.ToString("0", CultureInfo.InvariantCulture) + " com o desconto");
         preco = Texto(c[5].H).Trim();
-        diz("Desconto da ultima compra: " + d + "%, arredondado: preco final " + preco);
+        diz((pago > 0 ? "Mantido o valor pago na ultima compra: preco final " : "Desconto da ultima compra: " + d + "%, arredondado: preco final ") + preco);
     }
 
     void Preco(string motivo) { avisos.Add("PRECO: " + motivo); diz("PRECO: " + motivo + ". Fica gravado e nao vai ao cliente."); }
@@ -480,6 +484,7 @@ public class Robo
         if (!Regex.IsMatch(c.CodigoFuncionario, @"^\d+$")) throw new ParadaException("Falta o codigo_funcionario na configuracao.");
         if (!Regex.IsMatch(p.Desconto ?? "", @"^\d{0,2}$") || (p.Desconto != "" && int.Parse(p.Desconto) > c.DescontoMaximo)) throw new ParadaException("Desconto da ultima compra acima do limite de " + c.DescontoMaximo + "%. Vai para o vendedor.");
         if (!Regex.IsMatch(p.PrecoAntes ?? "", @"^(\d{1,6}(\.\d{1,2})?)?$")) throw new ParadaException("Preco anterior invalido na fila: " + p.PrecoAntes);
+        if (!Regex.IsMatch(p.PrecoPago ?? "", @"^(\d{1,6}(\.\d{1,2})?)?$")) throw new ParadaException("Valor pago invalido na fila: " + p.PrecoPago);
         if (p.Muda)
         {
             string pode = (c.CapsulasPermitidas ?? "").Trim().ToLowerInvariant();
