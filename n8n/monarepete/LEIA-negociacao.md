@@ -1,6 +1,6 @@
 # MONAREPETE: do orçamento enviado até a entrada da fórmula
 
-Pedidos do Ricardo em 28/12/2026 (16h24, 16h25, 16h58 e 16h59). É a continuação do fluxo `11GINMqRgcHeT2t9`, não um fluxo novo. **Publicado em 28/12 (76488ccb, volta ff179bb6), só no pedido e no número de teste dele, e parado: o robô ainda está em ensaio e o Pagamento 1 está travado.**
+Pedidos do Ricardo em 28/12/2026 (16h24, 16h25, 16h58 e 16h59). É a continuação do fluxo `11GINMqRgcHeT2t9`, não um fluxo novo. **Publicado em 28/12 (87075183, volta 76488ccb), só no pedido e no número de teste dele, e parado: o robô ainda está em ensaio e o Pagamento 1 está travado.**
 
 1. O robô terminou de mandar o orçamento: a Mônica avisa que manteve o valor do último pedido (se for verdade) e pede que o cliente confira fórmula, doses, quantidade e valor.
 2. Cliente confirma: lê o cadastro e pergunta se o CPF termina em XX.
@@ -28,8 +28,8 @@ Pagamento 1 só sai de Em Atendimento (tipo 2) ou Aguardando Confirmação (tipo
 ## Para o teste do ciclo inteiro
 
 1. Instalar no 208 o `robo-repeticao.zip` de 28/12 e ensaiar.
-2. Trocar 10718046 pelo pedido novo em: `11GIN…` (Junta mensagens novas, Fila do pedido, Link do pedido, Monta contexto), `4d198…` (Preparar) e `t1Ix…` (`PODE_ENVIAR`).
-3. `Monta fila` do `11GIN…`: modo `enviar`. `4d198…`: `PODE_MUDAR = true`. Só com o "pode começar" do Ricardo; voltar às travas depois.
+2. Trocar 10718046 pelo pedido novo em: `11GIN…` (só na consulta de "Mensagens do teste"; o resto lê o pedido da etapa guardada), `4d198…` ("Preparar", `PEDIDOS`) e `t1Ix…` (`PODE_ENVIAR`). Cada teste começa com uma chave de conversa nova (hoje `ciclo-4544-c`) e o `INICIO` em "Junta mensagens novas".
+3. `Monta fila` do `11GIN…`: modo `enviar`. `4d198…`: `PODE_MUDAR = true` em "Preparar". Só com o "pode começar" do Ricardo; voltar às travas depois.
 4. No 208: `.\fila.ps1 -Gravar -Enviar -Aprovar`.
 
 ## Falta antes de clientes

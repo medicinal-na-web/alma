@@ -1,6 +1,6 @@
 // MONAREPETE 2 - le os 2 ultimos digitos do CPF do cadastro (passo ler_cpf) ou poe o atendimento em Pagamento 1 (passo pagamento_1).
 // NAO envia mensagem. Pagamento 1 faz o Pipao gerar e enviar o link: por isso a trava. O CPF inteiro nunca sai deste no.
-const PODE_MUDAR = false; // so vira true com o ok do Ricardo
+const PODE_MUDAR = $('Preparar').first().json.pode_mudar === true; // a trava fica no no Preparar
 const TESTE = '84014544'; // so o numero de teste dele
 const API = 'https://api-prod-01.pharmaphusion.com.br', TENANT = '82b13fb5-e712-4279-bd9b-6a631ded4a9a', FILIAL = 8527, PAGAMENTO_1 = '6ae1dfef0239f911f12f5e8e';
 const m = $('Preparar').first().json, pz = $('Pausa do Formula Certa').first().json || {}, helpers = this.helpers;

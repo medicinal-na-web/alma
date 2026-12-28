@@ -1,6 +1,6 @@
 // Junta etapa, fila do robo, mensagens e link em um evento so. Sem evento novo, para aqui.
-const PEDIDO = '10718046', TELEFONE = '554484014544', VENDEDOR = 'a nossa equipe'; // teste: so o numero do Ricardo
 const linhas = $('Etapa da negociacao').all().map(i => i.json).filter(l => l.id).sort((a, b) => b.id - a.id), ult = linhas[0], etapa = ult.etapa_depois;
+const PEDIDO = String(ult.pedido), TELEFONE = '554484014544', VENDEDOR = 'a nossa equipe'; // teste: so o numero do Ricardo. O pedido vem da ultima etapa guardada
 const est = JSON.parse(ult.candidatos_depois || '{}'), fila = $('Fila do pedido').all().map(i => i.json).filter(l => l.id && String(l.pedido) === PEDIDO);
 const msgs = $('Mensagens da negociacao').all().map(i => i.json).filter(m => m.em).sort((a, b) => new Date(a.em) - new Date(b.em));
 const minutos = (Date.now() - new Date(ult.createdAt).getTime()) / 60000, fim = msgs.length ? msgs[msgs.length - 1].em : est.ultimo;

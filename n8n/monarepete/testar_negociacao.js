@@ -4,7 +4,7 @@ const cod = { nego: ler('esta_negociando.js'), ctx: ler('contexto.js'), dec: ler
 const no = (c, inp, refs) => new Function('$input', '$', 'module', c)({ first: () => ({ json: inp[0] }), all: () => inp.map(json => ({ json })) }, n => { const v = refs[n] || []; return { all: () => v.map(json => ({ json })), first: () => ({ json: v[0] }) }; }, undefined).map(i => i.json);
 function mundo(o = {}) {
   const m = { tab: [], fila: [], msgs: [{ de: '5544900002303', em: new Date(Date.now() - 60000).toISOString(), assentou: true, texto: 'quero repetir', anexo: false }], link: {}, env: [], pag: 0, id: 0, cpf: { ok: true, finais: '07' }, pagOk: true, agenda: { ok: true, data: '2026-12-30', hora: '16:00' }, ...o };
-  m.grava = r => { const l = { id: ++m.id, createdAt: new Date().toISOString(), ...r }; m.tab.push(l); return l; };
+  m.grava = r => { const l = { id: ++m.id, pedido: '10718046', createdAt: new Date().toISOString(), ...r }; m.tab.push(l); return l; };
   m.robo = (l, x = {}) => m.fila.push({ id: ++m.id, pedido: '10718046', requisicao: '101', serie: '0', capsulas: '', potes: '', modo: 'enviar', status: 'FEITO', motivo: 'Terminou no modo enviar. Mensagem: ENTREGUE.', cliente: '53', orcamento: '246', preco: '135.00', precopago: '135.00', ...l, ...x });
   m.diz = (texto, x = {}) => { m.t = (m.t || Date.now() + 1000) + 60000; m.msgs.push({ de: '5544900002303', em: new Date(m.t).toISOString(), assentou: true, texto, anexo: false, ...x }); };
   m.passo = () => {
