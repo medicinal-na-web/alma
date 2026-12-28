@@ -16,8 +16,8 @@ let o1=passo(a,{etapa_depois:'repete_opcoes',candidatos:[{requisicao:224449,seri
 assert.deepEqual(J([...s,m('10:56:00','Obrigado!')],[o1]),[]); a=J([...s,m('10:56:00','a de 60')],[o1])[0].json; assert.equal(a.etapa,'repete_opcoes'); assert.equal(a.candidatos[0].opcoes.length,2); assert.equal(J([...s,m('10:56:00','quero repetir outra')],[o1])[0].json.etapa,'inicio');
 console.log('ok');
 // Espera o pedido chegar a copia do banco (28/12)
-{ const agora=new Date().toISOString(), velho=new Date(Date.now()-21*60000).toISOString();
+{ const agora=new Date().toISOString(), velho=new Date(Date.now()-91*60000).toISOString();
   const w=(N,o)=>run('espera_pedido.js',[N===null?{}:{N}],{'Junta mensagens novas':[{etapa:'repete_pergunta',texto_cliente:'909040-0',fotos:[],ultimo:agora,...o}]}).length;
-  assert.equal(w(1),1); assert.equal(w(0),0); assert.equal(w(null),0); assert.equal(w(0,{ultimo:velho}),1);
+  assert.equal(w(1),1); assert.equal(w(0),0); assert.equal(w(null),0); assert.equal(w(0,{ultimo:velho}),1);  assert.equal(w(0,{ultimo:new Date(Date.now()-25*60000).toISOString()}),0);
   assert.equal(w(0,{etapa:'inicio',texto_cliente:'Bom dia! Quero repetir uma fórmula'}),1); assert.equal(w(0,{etapa:'inicio',texto_cliente:'quero repetir a de rhodiola'}),0); assert.equal(w(0,{etapa:'inicio',texto_cliente:'quero repetir',fotos:['x']}),0);
   console.log('espera ok'); }
