@@ -325,6 +325,7 @@ Como a triagem define "conversa nova": mensagem de cliente sem outra do mesmo cl
 | 26/11 | Pronta = saída da ROTULO_CONF; último pedido dos últimos 30 dias; não repetir data prometida fora do razoável | regra de produção |
 | 26/11 | PCP copiado para o Postgres a cada 5 min; a Mônica não consulta o ERP direto | consulta leve, mas o nó Firebird trava em webhook |
 | 05/12 | Farmacovigilância (busca ativa de reações adversas, primeira compra de minoxidil oral) envia pelo número da Medicinal com que o cliente fez o pedido (padrão 554484014552), 20 dias após a retirada, com link para formulário. **Atenção: as respostas caem nos números de atendimento e na triagem da Mônica**; reaproveita `recompra_ciclo`. Fluxo `FARMACOVIGILANCIA - Busca ativa Minoxidil oral` (`qc77hpVQBvLHgwRV`), inativo e simulado. Ver `MedicinalnaWeb/farmacovigilancia` | regra sanitária; 4552 é o número menos usado no atendimento (~7 clientes/dia de 21/11 a 05/12; 4719 é o de maior volume, ~240 clientes/dia) |
+| 29/12 | A farmacovigilância (busca ativa do minoxidil oral) passa para a Mônica: o projeto ALMA assume o envio e a rotina. Template `tp_farmacovigilancia_busca_ativa` aprovado e cadastrado na Fórmula Certa. Passagem em `MedicinalnaWeb/farmacovigilancia`, `docs/PASSAGEM-ALMA.md` | decisão do Ricardo; o envio pela Mensageria usado pela farmacovigilância nunca entregou, o da Mônica pela Fórmula Certa funciona |
 
 ---
 
