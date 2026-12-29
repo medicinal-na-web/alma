@@ -1,9 +1,9 @@
 // Simula o ramo inteiro da negociacao (nos do 11GINMqRgcHeT2t9), com tabela, fila, CPF, link e robo de mentira. Nao envia nada.
 const fs = require('fs'), assert = require('assert'), ler = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
-const cod = { nego: ler('esta_negociando.js'), ctx: ler('contexto.js'), dec: ler('negocia.js') + '\n' + ler('decide_fim.js'), exe: ler('executa_negociacao.js') };
-const no = (c, inp, refs) => new Function('$input', '$', 'module', c)({ first: () => ({ json: inp[0] }), all: () => inp.map(json => ({ json })) }, n => { const v = refs[n] || []; return { all: () => v.map(json => ({ json })), first: () => ({ json: v[0] }) }; }, undefined).map(i => i.json);
+const cod = { nego: ler('esta_negociando.js'), ctx: ler('contexto.js'), dec: ler('negocia.js') + '\n' + ler('decide_fim.js'), exe: ler('executa_negociacao.js'), av: ler('avisou.js') };
+const no = (c, inp, refs) => new Function('$input', '$', 'module', c)({ first: () => ({ json: inp[0] }), all: () => inp.map(json => ({ json })) }, n => { const v = refs[n] || []; if (n === 'Quem esta com o atendimento' && !v.length) throw Error('nao executado'); return { all: (b, k) => (k ? [] : v).map(json => ({ json })), first: () => ({ json: v[0] }) }; }, undefined).map(i => i.json);
 function mundo(o = {}) {
-  const m = { tab: [], fila: [], msgs: [{ de: '5544900002303', em: new Date(Date.now() - 60000).toISOString(), assentou: true, texto: 'quero repetir', anexo: false }], link: {}, env: [], pag: 0, id: 0, cpf: { ok: true, finais: '07' }, pagOk: true, agenda: { ok: true, data: '2026-12-30', hora: '16:00' }, ...o };
+  const m = { tab: [], fila: [], msgs: [{ de: '5544900002303', em: new Date(Date.now() - 60000).toISOString(), assentou: true, texto: 'quero repetir', anexo: false }], link: {}, env: [], pag: 0, id: 0, cpf: { ok: true, finais: '07' }, pagOk: true, agenda: { ok: true, data: '2026-12-30', hora: '16:00' }, eq: { passo: 'conferir', ok: true, humano: false, dono: 'r', vendedor_id: 'u2', vendedor_nome: 'Camila Camurci', vendedor_mostra: 'Camila' }, conf: 0, passou: [], ...o };
   m.grava = r => { const l = { id: ++m.id, pedido: '10718046', createdAt: new Date().toISOString(), ...r }; m.tab.push(l); return l; };
   m.robo = (l, x = {}) => m.fila.push({ id: ++m.id, pedido: '10718046', requisicao: '101', serie: '0', capsulas: '', potes: '', modo: 'enviar', status: 'FEITO', motivo: 'Terminou no modo enviar. Mensagem: ENTREGUE.', cliente: '53', orcamento: '246', preco: '135.00', precopago: '135.00', ...l, ...x });
   m.diz = (texto, x = {}) => { m.t = (m.t || Date.now() + 1000) + 60000; m.msgs.push({ de: '5544900002303', em: new Date(m.t).toISOString(), assentou: true, texto, anexo: false, ...x }); };
@@ -15,13 +15,15 @@ function mundo(o = {}) {
     while (v++ < 6) {
       const d = no(cod.dec, ent, R)[0]; if (!d) return null;
       const sub = p => { const s = p.passo === 'ler_cpf' ? { passo: 'ler_cpf', pedido: p.pedido, motivo: 'x', ...m.cpf } : (m.pag++, { passo: 'pagamento_1', pedido: p.pedido, ok: m.pagOk }); if (m.quebra) return [{ error: 'caiu' }]; (R['CPF e Pagamento 1'] = R['CPF e Pagamento 1'] || []).push(s); return [s]; };
+      if (d.ler === 'equipe') { m.conf++; m.pede = d; ent = R['Quem esta com o atendimento'] = [m.eq]; continue; }
       if (d.ler === 'cpf') { ent = sub(d); continue; }
       if (d.ler === 'agenda') { ent = [{ pedido: d.pedido, ...m.agenda }]; continue; }
       const l = m.grava({ acao: d.acao, motivo: d.motivo, resposta: d.resposta, etapa: d.etapa, etapa_depois: d.etapa_depois, candidatos_depois: d.estado, texto_cliente: d.texto_cliente, fila: d.comando });
       const ex = no(cod.exe, [l], R); if (!ex.length) return l;
       if (ex[0].fazer === 'pagamento_1') { ent = sub(ex[0]); continue; }
       if (ex[0].fazer === 'aprovar') { ex.forEach(x => m.fila.push({ id: ++m.id, ...x, modo: 'aprovar', status: 'PRONTO' })); return l; }
-      m.env.push(ex[0].mobi_corpo.texto); return l;
+      if (ex[0].fazer === 'passar') { m.passou.push(ex[0]); return l; }
+      m.env.push(ex[0].mobi_corpo.texto); R['O que fazer'] = ex; m.passou.push(...no(cod.av, [{ statusCode: m.http || 200 }], R)); return l;
     }
     throw new Error('laco');
   };
@@ -55,4 +57,11 @@ ok('opcoes de quantidade', () => { const m = mundo({ opcoes: true }); m.robo({ c
 ok('audio ou foto', () => { const m = mundo(); ate(m, 'confere'); m.diz('', { anexo: true }); assert.equal(m.passo().motivo, 'mandou_arquivo'); });
 ok('ainda escrevendo', () => { const m = mundo(); ate(m, 'confere'); m.diz('sim', { assentou: false }); assert.equal(m.passo(), null); });
 ok('segunda repeticao no mesmo pedido', () => { const m = mundo(); ate(m); m.fila.at(-1).status = 'FEITO'; m.fila.at(-1).motivo = 'ENTRADA: 1 de 1 aprovado(s).'; m.passo(); m.grava({ etapa_depois: 'repete_opcoes', candidatos_depois: JSON.stringify({ ultimo: m.msgs.at(-1).em, candidatos: [] }) }); assert.equal(m.passo(), null); m.robo({ orcamento: '300' }); assert.equal(m.passo().acao, 'pedir_conferencia'); });
+ok('equipe assumiu antes de cada etapa', () => { for (const et of ['confere', 'cpf']) { const m = mundo(); ate(m, et); const n = m.env.length; m.eq = { ...m.eq, humano: true, motivo: 'outra_pessoa_assumiu' }; m.diz('sim'); const l = m.passo(); assert.equal(l.acao, 'parar'); assert.equal(l.motivo, 'outra_pessoa_assumiu'); assert.equal(l.etapa_depois, 'fim'); assert.equal(m.env.length, n); assert.equal(m.pag, 0); assert.equal(m.passou.length, 0); m.diz('oi?'); assert.equal(m.passo(), null); } });
+ok('equipe assumiu depois de pago', () => { const m = mundo(); ate(m, 'link'); m.eq = { ...m.eq, humano: true, motivo: 'outra_pessoa_assumiu' }; m.link = { situacao: 'paga', valor_produtos: '135.00' }; assert.equal(m.passo().acao, 'parar'); assert(m.pede.pago); assert(!m.fila.some(l => l.modo === 'aprovar')); });
+ok('formula certa fora: espera sem perder a mensagem', () => { const m = mundo(); ate(m, 'confere'); m.eq = { passo: 'conferir', ok: false, motivo: 'fc_em_pausa' }; m.diz('sim'); assert.equal(m.passo(), null); m.eq = { passo: 'conferir', ok: true, humano: false, dono: 'r' }; assert.equal(m.passo().acao, 'perguntar_cpf'); });
+ok('nao consulta sem ter o que fazer', () => { const m = mundo(); ate(m, 'link'); const n = m.conf; m.passo(); m.diz('paguei'); m.passo(); assert.equal(m.conf, n); });
+ok('passa ao vendedor com o nome, depois de avisar', () => { const m = mundo(); ate(m, 'confere'); m.diz('quero mudar a dose'); m.passo(); assert(/Camila/.test(m.env.at(-1))); assert.equal(m.passou.length, 1); assert.equal(m.passou[0].vendedor_id, 'u2'); assert.equal(m.passou[0].dono, 'r'); });
+ok('mensagem nao saiu: nao transfere', () => { const m = mundo(); ate(m, 'confere'); m.http = 500; m.diz('quero mudar a dose'); m.passo(); assert.equal(m.passou.length, 0); });
+ok('avisar vendedor transfere sem mensagem', () => { const m = mundo(); ate(m, 'link'); const n = m.env.length; m.link = { situacao: 'paga', valor_produtos: '100.00' }; m.passo(); assert.equal(m.env.length, n); assert.equal(m.passou.length, 1); assert(m.passou[0].pago); });
 console.log(n + ' conversas inteiras certas');

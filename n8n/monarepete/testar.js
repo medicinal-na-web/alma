@@ -21,3 +21,13 @@ console.log('ok');
   assert.equal(w(1),1); assert.equal(w(0),0); assert.equal(w(null),0); assert.equal(w(0,{ultimo:velho}),1);  assert.equal(w(0,{ultimo:new Date(Date.now()-25*60000).toISOString()}),0);
   assert.equal(w(0,{etapa:'inicio',texto_cliente:'Bom dia! Quero repetir uma fórmula'}),1); assert.equal(w(0,{etapa:'inicio',texto_cliente:'quero repetir a de rhodiola'}),0); assert.equal(w(0,{etapa:'inicio',texto_cliente:'quero repetir',fotos:['x']}),0);
   console.log('espera ok'); }
+
+// Equipe assumiu na repeticao (29/12)
+{ const J1 = { pedido: '1', etapa: 'repete_pergunta', texto_cliente: 'a', ultimo: new Date().toISOString(), dono: 'r', fotos: [] }, g = q => run('segue_livre.js', [q], { 'Espera o pedido chegar': [J1] });
+  assert.equal(g({ ok: false }).length, 0); const h = g({ ok: true, humano: true, motivo: 'outra_pessoa_assumiu' })[0].json; assert(h.parou && h._etapa === 'fim' && !h.mobi_corpo.texto && JSON.parse(h._estado).ultimo === J1.ultimo);
+  const l = g({ ok: true, humano: false, dono: 'r', vendedor_mostra: 'Camila', vendedor_id: 'u2', vendedor_regra: 'historico' })[0].json; assert.equal(l.vendedor_ultimo_pedido, 'Camila');
+  assert.equal(run('solta.js', [{ acao: 'parar' }], {}).length, 0);
+  const P = (r, liv) => run('prepara.js', [{ cenario: 't1', liberado: true, resposta: 'x', ...r }], { 'Junta mensagens novas': [{ ...J1, telefone: '554484014544' }], ...(liv ? { 'Segue se ninguem assumiu': [liv] } : {}) })[0].json;
+  const p = P({ etapa_depois: 'transferir_vendedor_ultimo_pedido' }, l); assert.equal(p._passar.vendedor_id, 'u2'); assert.equal(JSON.parse(p._estado).dono, 'r'); assert.equal(P({ etapa_depois: 'repete_confirma' }, l)._passar, null);
+  assert.equal(run('avisou_repeticao.js', [{ statusCode: 200 }], { 'Prepara envio': [p] }).length, 1); assert.equal(run('avisou_repeticao.js', [{ statusCode: 500 }], { 'Prepara envio': [p] }).length, 0);
+  assert.equal(run('pergunta_quem.js', [J1], {}).length, 1); console.log('equipe na repeticao ok'); }

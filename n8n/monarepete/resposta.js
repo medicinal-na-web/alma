@@ -160,7 +160,9 @@ for (const it of $('Entende a mensagem').all()) {
   let forms = agrupa(rows);
   const r = { cenario: c.cenario, entrada: c.texto_cliente, etapa_antes: c.etapa || 'inicio', acao: c.acao, motivo: c.motivo || null, resposta: null, etapa_depois: null, candidatos: [], fila: [], enviar: ENVIAR, liberado: c.liberado };
   const vend = c.vendedor_ultimo_pedido || 'o vendedor';
-  const paraVendedor = m => { r.acao = 'vendedor'; r.motivo = m; r.resposta = pick(T.vendedor).replace('{V}', vend); r.etapa_depois = 'transferir_vendedor_ultimo_pedido'; };
+  // So diz "cuidou do seu ultimo pedido" quando e verdade (nao vale para rodizio nem para substituto de ferias).
+  const textoVend = !c.vendedor_regra || c.vendedor_regra === 'historico' ? T.vendedor : ['Para essa fórmula, quem vai preparar o seu orçamento é {V}, que segue com você por aqui 😊', 'Vou passar para {V} preparar o seu orçamento. Segue com você por aqui!'];
+  const paraVendedor = m => { r.acao = 'vendedor'; r.motivo = m; r.resposta = pick(textoVend).replace('{V}', vend); r.etapa_depois = 'transferir_vendedor_ultimo_pedido'; };
 
   if (c.acao === 'perguntar_numero') { r.resposta = pick(T.pergunta); r.etapa_depois = 'repete_pergunta'; }
   else if (c.acao === 'perguntar_ativo') { r.resposta = pick(T.ativo); r.etapa_depois = 'repete_ativo'; }

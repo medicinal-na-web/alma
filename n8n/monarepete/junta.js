@@ -27,4 +27,4 @@ if (['inicio', 'repete_pergunta', 'repete_ativo'].includes(etapa)) {
   const nums = texto.match(/(?<!\d)\d{5,7}\s*[-\/. ]\s*\d{1,2}(?!\d)/g) || [];
   if (nums.length) { nums.slice(0, -1).forEach(n => { texto = texto.replace(n, ' '); }); if (etapa === 'inicio') etapa = 'repete_pergunta'; }
 }
-return [{ json: { cenario: 't1', pedido: String(rows[0].pedido), telefone: '554484014544', de: String(novas[0].de).replace(/\D/g, ''), etapa, texto_cliente: texto.slice(0, 500), candidatos: refez ? [] : est.candidatos || [], anteriores, segunda: antes === 'repete_outra', fotos: fotos.slice(0, 8), fotos_total: fotos.length, ultimo: novas[novas.length - 1].em, vendedor_ultimo_pedido: 'a nossa equipe' } }];
+return [{ json: { cenario: 't1', pedido: String(rows[0].pedido), telefone: '554484014544', de: String(novas[0].de).replace(/\D/g, ''), etapa, texto_cliente: texto.slice(0, 500), dono: est.dono || '', candidatos: refez ? [] : est.candidatos || [], anteriores, segunda: antes === 'repete_outra', fotos: fotos.slice(0, 8), fotos_total: fotos.length, ultimo: novas[novas.length - 1].em, vendedor_ultimo_pedido: 'a nossa equipe' } }];

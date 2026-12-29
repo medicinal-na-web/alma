@@ -32,6 +32,26 @@ Pagamento 1 só sai de Em Atendimento (tipo 2) ou Aguardando Confirmação (tipo
 3. `Monta fila` do `11GIN…`: modo `enviar`. `4d198…`: `PODE_MUDAR = true` em "Preparar". Só com o "pode começar" do Ricardo; voltar às travas depois.
 4. No 208: `.\fila.ps1 -Gravar -Enviar -Aprovar`.
 
+## Equipe assumiu e passagem ao vendedor (29/12, PRÉVIA: código e testes prontos, ainda não montado no n8n)
+
+**Não publicar junto com o teste do ciclo.** Montar depois dele, sobre a versão que estiver no ar.
+
+- Subfluxo novo `equipe.ts` (`equipe_preparar.js`, `equipe.js`, `equipe_fim.js`), travado: `PEDIDOS = []`, `PODE_PASSAR = false`. Passo `conferir` só lê; `passar` transfere e deixa Em Atendimento.
+- A Mônica para, sem mensagem, quando outra pessoa é a dona do atendimento, quando ele foi finalizado ou quando o status mudou para um que ela não usa. Confere uma vez antes de cada ação, nunca parada. Fórmula Certa fora do ar: não age e tenta de novo.
+- Vendedor: o último que atendeu e está na lista de quem recebe; férias no substituto; ninguém, rodízio. Mesmas listas do a8cS (a9d442fd). O código usado pelo robô (5040 ou 3092) aparece no histórico como último vendedor e é pulado, porque não está na lista.
+- Primeiro sai a mensagem com o nome; só depois transfere, e antes confere de novo para não tirar de quem assumiu.
+
+Montagem no `11GIN…`:
+
+1. Repetição: `Espera o pedido chegar` → `pergunta_quem.js` → subfluxo → `segue_livre.js` ("Segue se ninguem assumiu") → IF `parou` → `Guarda a etapa` ou `Baixa a foto`. `Envia pelo Formula Certa` → `avisou_repeticao.js` → subfluxo.
+2. Negociação: saída nova `equipe` em "Precisa ler antes?" → subfluxo ("Quem esta com o atendimento") → "Decide a negociacao". Saída nova `passar` em "Qual acao?" → subfluxo ("Passa ao vendedor"). `Envia a negociacao` → `avisou.js` → "Passa ao vendedor".
+3. "Passa ao vendedor" → ler a última linha ("Le ultima linha") → `anota_passagem.js` → tabela.
+4. Trocar `junta.js`, `prepara.js`, `solta.js`, `resposta.js`, `decide_fim.js`, `executa_negociacao.js`.
+
+Teste: `testar_equipe.js`, mais os casos novos em `testar.js` e `testar_negociacao.js`.
+
+Conferir no primeiro teste real: se o dono muda sozinho quando o link é gerado ou pago (o Pipão mexe no atendimento) e os nomes dos status.
+
 ## Falta antes de clientes
 
-Parar quando uma pessoa assumir (`c.humano` ainda não é preenchido), avisar e transferir de verdade ao vendedor (hoje só fica anotado), usuário próprio do robô, validação da farmacêutica.
+Montar e testar a parte acima, trocar `robos` pelo usuário próprio do robô, avisar alguém quando a passagem falhar (hoje só anota `PASSAGEM_FALHOU`), validação da farmacêutica.
