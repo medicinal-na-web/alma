@@ -73,7 +73,7 @@ s = PA(fv(1, []), RHO); assert.ok(s.r.candidatos[0].duvida); s = PA(fv(1, []), R
 s = PA(fv(1, [[[1], '300001-0']]), RHO, { anteriores: [{ requisicao: 300001, serie: '0', quantidade: 90 }] }); assert.match(s.r.resposta, /90 cápsulas/);
 // junta: foto sem texto, foto no meio da confirmacao
 const m = (em, texto, fotos = []) => ({ pedido: '10718046', de: '554484012303', em: `2026-12-30 ${em}-03`, texto, fotos, assentou: true }), J = (ms, est) => roda('junta.js', est || [{}], { 'Mensagens do teste': ms }), U = 'https://x/y.jpg';
-const guarda = (etapa_depois, candidatos = []) => [{ id: 1, conversa_id: 'ciclo-4544-c', etapa_depois, candidatos_depois: JSON.stringify({ ultimo: '2026-12-30 10:00:00-03', candidatos }) }];
+const guarda = (etapa_depois, candidatos = []) => [{ id: 1, conversa_id: 'ciclo-4544-d', etapa_depois, candidatos_depois: JSON.stringify({ ultimo: '2026-12-30 10:00:00-03', candidatos }) }];
 x = J([m('10:01:00', '', [U])], guarda('repete_pergunta'))[0].json; assert.deepEqual(x.fotos, [U]); assert.equal(x.texto_cliente, '');
 x = J([m('10:01:00', '', JSON.stringify([U])), m('10:01:05', 'essa')], guarda('repete_confirma', [{ requisicao: 1 }]))[0].json; assert.equal(x.etapa, 'repete_pergunta'); assert.deepEqual(x.candidatos, []); assert.deepEqual(x.anteriores, [{ requisicao: 1 }]);
 x = J([m('10:01:00', 'não, é essa', [U])], guarda('repete_confirma', [{ requisicao: 1 }]))[0].json; assert.deepEqual(x.anteriores, []);

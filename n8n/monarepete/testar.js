@@ -3,7 +3,7 @@ const run=(f,inp,nos)=>new Function('$input','$',fs.readFileSync(__dirname+'/'+f
 const m=(em,texto,assentou=true)=>({pedido:'10718046',de:'554484012303',em:'2026-12-30 '+em+'-03',texto,assentou});
 const M=[m('10:44:29','Quero repetir minha fórmula'),m('10:47:28','2244449-4'),m('10:47:47','224449-4'),m('10:47:53','Essa última'),m('10:48:41','224449-4')];
 const J=(ms,est=[{}])=>run('junta.js',est,{'Mensagens do teste':ms});
-let id=0; const passo=(j,r)=>{const p=run('prepara.js',[{cenario:'t1',liberado:true,resposta:'x',...r}],{'Junta mensagens novas':[j]})[0].json;return{id:++id,conversa_id:'ciclo-4544-c',etapa_depois:p._etapa,candidatos_depois:p._estado}};
+let id=0; const passo=(j,r)=>{const p=run('prepara.js',[{cenario:'t1',liberado:true,resposta:'x',...r}],{'Junta mensagens novas':[j]})[0].json;return{id:++id,conversa_id:'ciclo-4544-d',etapa_depois:p._etapa,candidatos_depois:p._estado}};
 let a=J(M.slice(0,1))[0].json; assert.equal(a.etapa,'inicio');
 let e1=passo(a,{etapa_depois:'repete_pergunta'}); assert.deepEqual(J(M.slice(0,1),[e1]),[]); // nao repete
 a=J(M)[0].json; assert.equal(a.etapa,'repete_pergunta'); assert.equal(a.texto_cliente.match(/\d{5,7}-\d/g).join(),'224449-4');

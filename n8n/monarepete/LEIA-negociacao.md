@@ -28,7 +28,7 @@ Pagamento 1 só sai de Em Atendimento (tipo 2) ou Aguardando Confirmação (tipo
 ## Para o teste do ciclo inteiro
 
 1. Instalar no 208 o `robo-repeticao.zip` de 28/12 e ensaiar.
-2. Trocar 10718046 pelo pedido novo em: `11GIN…` (só na consulta de "Mensagens do teste"; o resto lê o pedido da etapa guardada), `4d198…` ("Preparar", `PEDIDOS`) e `t1Ix…` (`PODE_ENVIAR`). Cada teste começa com uma chave de conversa nova (hoje `ciclo-4544-c`) e o `INICIO` em "Junta mensagens novas".
+2. Trocar 10718046 pelo pedido novo em: `11GIN…` (só na consulta de "Mensagens do teste"; o resto lê o pedido da etapa guardada), `4d198…` ("Preparar", `PEDIDOS`) e `t1Ix…` (`PODE_ENVIAR`). Cada teste começa com uma chave de conversa nova (hoje `ciclo-4544-d`) e o `INICIO` em "Junta mensagens novas".
 3. `Monta fila` do `11GIN…`: modo `enviar`. `4d198…`: `PODE_MUDAR = true` em "Preparar". Só com o "pode começar" do Ricardo; voltar às travas depois.
 4. No 208: `.\fila.ps1 -Gravar -Enviar -Aprovar`.
 

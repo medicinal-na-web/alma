@@ -2,10 +2,10 @@
 // Junta as mensagens novas dele (25 s sem escrever) e manda ao motor com a etapa guardada na tabela "ALMA monarepete conversas".
 // O static data nao ficou guardado entre execucoes neste n8n (26/12 10h45: a mesma pergunta saiu 5 vezes).
 const LIGADO = true;
-const INICIO = '2026-12-28T20:57:30Z'; // so mensagens depois disto
+const INICIO = '2026-12-29T11:58:00Z'; // so mensagens depois disto
 const rows = $('Mensagens do teste').all().map(i => i.json).filter(r => r && r.em);
 if (!LIGADO || !rows.length) return [];
-const ultima = $input.all().map(i => i.json).filter(l => l && l.id && l.conversa_id === 'ciclo-4544-c').sort((a, b) => b.id - a.id)[0];
+const ultima = $input.all().map(i => i.json).filter(l => l && l.id && l.conversa_id === 'ciclo-4544-d').sort((a, b) => b.id - a.id)[0];
 let est = {}; if (ultima) est = JSON.parse(ultima.candidatos_depois); // ilegivel = erro e para, nunca recomeca sozinho
 const novas = rows.filter(r => new Date(r.em) > new Date(est.ultimo || INICIO));
 if (!novas.length || !novas.every(r => r.assentou === true)) return []; // nada novo, ou ainda escrevendo
