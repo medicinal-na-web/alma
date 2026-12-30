@@ -60,7 +60,7 @@ Montar e testar a parte acima, trocar `robos` pelo usuário próprio do robô, a
 
 Atendimento 10719110, com o ok do Ricardo: orçamento 246992, CPF, link, pagamento e requisição única no banco, retirada 04/01/2027 16:00. A janela da data foi terminada à mão (correção em `robo-repeticao/LEIA.md`). O funcionário 3092 resolveu o link que não saía em 28/12. Depois do teste tudo foi travado de novo (`PODE_ENVIAR` vazio, `PODE_MUDAR = false`, pedido `'0'`).
 
-## Finalização (Ricardo, 30/12, 10h27, 10h44 e 10h46): PRÉVIA, não montada no n8n
+## Finalização (Ricardo, 30/12, 10h27, 10h44 e 10h46): montada em 30/12, só no 10719110
 
 `FINALIZA = false` em `contexto.js`. Com `true`:
 
@@ -73,4 +73,10 @@ Atendimento 10719110, com o ok do Ricardo: orçamento 246992, CPF, link, pagamen
 
 "Encerrado" é status personalizado (tipo 8): mensagem nova cai no mesmo atendimento.
 
-Falta montar: o nó do banco; `curtida` (campo `Reacao`) e `figurinha` (arquivo webp) na consulta das mensagens; e o que executa `depois` (`status_encerrado`, `status_finalizado`, `transferir_giliarde`, `pedido_mona1`). A entrada na MONA 1 depende do combinado com quem cuida do `a8cS`.
+Montada em 30/12 11h18 com o ok do Ricardo (11h08), só no 10719110. No n8n `FINALIZA = true`; no repositório fica `false`.
+
+- Subfluxo novo `Gb62dtq4n17E3fCP` "ALMA - MONAREPETE: fim do atendimento" (`finaliza_preparar.js`, `finaliza_fc.js`; `finaliza_gera.js` gera `finaliza.ts`). Não envia, não guarda execução, trava `PODE_MUDAR`. Passos `conferir`, `reabrir`, `status_encerrado`, `status_finalizado`, `transferir_giliarde`. Anota cada chamada na tabela "ALMA teste template".
+- No `11GIN…`: "Requisicao no banco" (só SELECT, devolve `N`), "Quem esta com o atendimento", "Saiu?" (`finaliza_saiu.js`), "Status ou Giliarde", "Reabre antes de falar" e "Reabriu?" (`finaliza_reabriu.js`).
+- O envio (`HmnD…`) recusa atendimento Encerrado. Por isso, se o cliente voltar a falar no Encerrado, o atendimento volta antes para Em Atendimento.
+- "Quem esta com o atendimento" vê troca de dono e Finalizado. Não vê vendedor que só escreveu sem assumir: resolver antes de clientes.
+- Falta: `pedido_mona1` (o subfluxo recusa `passo_desconhecido`; o cliente fica sem resposta). Ao montar a prévia da equipe, juntar os dois passos `conferir`.

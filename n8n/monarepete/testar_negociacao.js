@@ -11,7 +11,7 @@ function mundo(o = {}) {
   m.robo = (l, x = {}) => m.fila.push({ id: ++m.id, pedido: '10718046', requisicao: '101', serie: '0', capsulas: '', potes: '', modo: 'enviar', status: 'FEITO', motivo: 'Terminou no modo enviar. Mensagem: ENTREGUE.', cliente: '53', orcamento: '246', preco: '135.00', precopago: '135.00', ...l, ...x });
   m.diz = (texto, x = {}) => { m.t = (m.t || Date.now() + 1000) + 60000; m.msgs.push({ de: '5544900002303', em: new Date(m.t).toISOString(), assentou: true, texto, anexo: false, ...x }); };
   m.passo = () => {
-    const R = { 'Etapa da negociacao': m.tab.length ? m.tab : [{}], 'Fila do pedido': m.fila.length ? m.fila : [{}], 'Mensagens da negociacao': m.msgs.length ? m.msgs : [{}], 'Link do pedido': [m.link], 'Requisicao no banco': [m.banco || { achadas: 0 }] };
+    const R = { 'Etapa da negociacao': m.tab.length ? m.tab : [{}], 'Fila do pedido': m.fila.length ? m.fila : [{}], 'Mensagens da negociacao': m.msgs.length ? m.msgs : [{}], 'Link do pedido': [m.link], 'Requisicao no banco': [m.banco || { N: 0 }] };
     R['Esta negociando?'] = no(cod.nego, [{}], R); if (!R['Esta negociando?'].length) return null;
     R['Monta contexto'] = no(cod.ctx, [{}], R); if (!R['Monta contexto'].length) return null;
     let ent = R['Monta contexto'], v = 0;
@@ -70,7 +70,7 @@ ok('mensagem nao saiu: nao transfere', () => { const m = mundo(); ate(m, 'confer
 ok('avisar vendedor transfere sem mensagem', () => { const m = mundo(); ate(m, 'link'); const n = m.env.length; m.link = { situacao: 'paga', valor_produtos: '100.00' }; m.passo(); assert.equal(m.env.length, n); assert.equal(m.passou.length, 1); assert(m.passou[0].pago); });
 // Finalizacao (Ricardo, 30/12). Desligada, nada muda; ligada, espera o banco e o horario.
 const entrou = (inicio = '2026-12-30T13:00:00Z') => { relogio(inicio); const m = mundo(); ate(m, 'pago'); m.link = { situacao: 'paga', valor_produtos: '135.00', tipo_entrega: 'retirada' }; m.passo(); const a = m.fila.find(l => l.modo === 'aprovar'); a.status = 'FEITO'; a.motivo = 'ENTRADA: 1 de 1 aprovado(s).'; m.passo(); return m; };
-const fechou = m => { m.banco = { achadas: 1 }; return m.passo(); };
+const fechou = m => { m.banco = { N: 1 }; return m.passo(); };
 globalThis.fim = true;
 ok('finaliza so com a requisicao no banco', () => { const m = entrou(), n0 = m.env.length; assert.equal(m.tab.at(-1).etapa_depois, 'neg_final'); assert.equal(m.passo(), null); assert.equal(fechou(m).acao, 'despedir'); assert.equal(m.env.length, n0 + 1); assert(/obrigada/i.test(m.env.at(-1)) && !/pronta\b|retir|pagamento/i.test(m.env.at(-1))); assert.equal(m.passo(), null); });
 ok('banco nao mostra em 90 min: vendedor', () => { const m = entrou(), n0 = m.env.length; relogio('2026-12-30T14:45:00Z'); assert.equal(m.passo().motivo, 'requisicao_nao_apareceu_no_banco'); assert.equal(m.env.length, n0); });

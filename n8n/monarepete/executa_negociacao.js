@@ -15,4 +15,5 @@ const passar = /^(transferir|avisar)_vendedor$/.test(cmd.tipo) ? { passo: 'passa
 if (!l.resposta || !c.de) return passar ? [{ json: { fazer: 'passar', ...passar } }] : [];
 let texto = l.resposta;
 if (texto.includes('§§')) { const f = String((($('CPF e Pagamento 1').first(0, 0) || {}).json || {}).finais || ''); if (!/^\d{2}$/.test(f)) return []; texto = texto.split('§§').join(f); }
-return [{ json: { fazer: 'enviar', passar, depois, envio_id: 'monarepete-neg-' + l.id, nrpedido: c.pedido, mobi_corpo: { para: c.telefone, de: c.de, texto } } }];
+// No Encerrado o envio e recusado: volta antes para Em Atendimento ("Reabriu?").
+return [{ json: { fazer: l.etapa === 'neg_encerrado' ? 'reabrir' : 'enviar', passo: 'reabrir', dono: JSON.parse(l.candidatos_depois || '{}').dono || '', pedido: c.pedido, passar, depois, envio_id: 'monarepete-neg-' + l.id, nrpedido: c.pedido, mobi_corpo: { para: c.telefone, de: c.de, texto } } }];

@@ -39,7 +39,7 @@ if (etapa === 'neg_entrada') {
   return e.length && e.every(l => l.status === 'FEITO' && /^ENTRADA: /.test(l.motivo || '')) ? sai('entrada_feita', { ok: true, finaliza: FINALIZA, fila_ate: maior }) : [];
 }
 if (etapa === 'neg_final') { // so avisa o cliente com a requisicao no banco e no horario de atendimento
-  const b = $('Requisicao no banco').first().json || {}, achou = Number(b.achadas) >= (est.orcamentos || []).length && (est.orcamentos || []).length > 0;
+  const b = $('Requisicao no banco').first().json || {}, achou = Number(b.N) >= (est.orcamentos || []).length && (est.orcamentos || []).length > 0;
   if (!achou) return minutos > 90 ? sai('requisicao_nao_apareceu') : [];
   return aberta(new Date()) ? sai('requisicao_no_banco', { janela_fechada: Date.now() - new Date(fim || 0).getTime() > 23 * 36e5 }) : [];
 }
