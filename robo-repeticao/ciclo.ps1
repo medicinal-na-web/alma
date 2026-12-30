@@ -37,7 +37,7 @@ try {
     Etapa 'Abrir o pedido pelo CRM' 'crm.ps1' @($Pedido, '-Abrir')
     if (!$Gravar) {
         Etapa 'Ensaiar, sem gravar' 'robo.ps1' @('ensaio', '-Pedido', $Pedido, '-PeloCiclo')
-        Etapa 'Liberar o CRM' 'liberar.ps1' @($Pedido)
+        Etapa 'Liberar o CRM' 'liberar.ps1' @($Pedido, '-Ensaio')
         Write-Host "Ensaio completo em $([int]$relogio.Elapsed.TotalSeconds) s. Nada foi gravado nem enviado."; exit 0
     }
     $gravou = $true

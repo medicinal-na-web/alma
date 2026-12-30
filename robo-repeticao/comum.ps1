@@ -36,9 +36,16 @@ function Dono { # janelas do Chrome com a tela Atendimentos; tem de haver uma so
     $w = $c[0].GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern); $w.SetWindowVisualState('Minimized'); Start-Sleep -Milliseconds 700; $w.SetWindowVisualState('Maximized')
     $c[0]
 }
-function VoltaAoCRM { # se houver pedido aberto no MobyPharma, devolve ao CRM. Nao grava nem envia nada
+function VoltaAoCRM([switch]$Vazio) { # se houver pedido aberto no MobyPharma, devolve ao CRM. Nao grava nem envia nada
+    # -Vazio: so depois de um ensaio. Pedido sem formula fica com Encaminhar CRM apagado, e a equipe sai pelo Cancelar (Ricardo, 30/12). Nao responde pergunta nenhuma.
     if ((NovaFormula) -ne $true) { return }
     $m = @(Janela 'MobyPharma')[0]; $b = @(Todos $m | Where-Object { "$($_.Current.Name)" -replace '&', '' -eq 'Encaminhar CRM' })
+    if ($Vazio -and $b.Count -eq 1 -and !$b[0].Current.IsEnabled) {
+        $x = @(Todos $m | Where-Object { "$($_.Current.Name)" -replace '&', '' -ceq 'Cancelar' })
+        if ($x.Count -ne 1 -or !$x[0].Current.IsEnabled) { throw "Pedido vazio no MobyPharma e achei $($x.Count) Cancelar. Uma pessoa precisa sair dele." }
+        [void][W.U]::PostMessageW([IntPtr]$x[0].Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Diz 'Pedido vazio: acionei Cancelar no MobyPharma'
+        [void](Aguarda 'o MobyPharma sair do pedido vazio. Se houver uma pergunta na tela, uma pessoa responde' { (NovaFormula) -eq $false }); return
+    }
     if ($b.Count -ne 1 -or !$b[0].Current.IsEnabled) { throw 'Nao achei Encaminhar CRM liberado no MobyPharma.' }
     [void][W.U]::PostMessageW([IntPtr]$b[0].Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Diz 'Acionei Encaminhar CRM'
     [void](Aguarda 'o MobyPharma devolver o pedido' { (NovaFormula) -eq $false })

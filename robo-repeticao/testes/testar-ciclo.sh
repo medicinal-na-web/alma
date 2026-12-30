@@ -17,6 +17,8 @@ X
   if [ $rc = $5 ] && grep -qE -- "$6" $d/saida.txt && ! grep -qE -- "$7" $d/saida.txt; then echo "ok    $1"; else echo "FALHA $1 (rc=$rc)"; cat $d/saida.txt; falhas=1; fi; rm -rf $d; }
 T='-Telefone 44999999999'
 caso ensaio '10000001' '' - 0 'ordem:crm robo liberar $' 'gravar -Pedido|PAREI'
+caso ensaiolibera '10000001' '' - 0 'CHAMOU liberar 10000001 -Ensaio' 'PAREI'
+caso gravarlibera "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 0 'CHAMOU liberar 10000001 *$' 'liberar 10000001 -Ensaio'
 caso tudo "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' - 0 'ordem:crm robo enviar liberar $' 'PAREI'
 caso naoentregue "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' recusa 1 'ordem:crm robo enviar liberar $' 'Ciclo completo'
 caso avisarecusa "10000001 $T -Gravar -Enviar" 'GRAVAR E ENVIAR' recusa 1 'nao entregou a mensagem' 'Ciclo completo'

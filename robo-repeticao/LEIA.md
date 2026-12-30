@@ -192,3 +192,5 @@ Ordem das telas, vista em 27/12 às 14h05 na aprovação real do 246255 (autoriz
 - Testado só em telas de mentira. Falta: instalar no 208, ensaiar lá e uma aprovação real pelo robô (cada uma precisa de ok).
 
 **CRM sem os três pontinhos (30/12/2026, SRV-MED-ROBO, Chrome 1220 x 729 em 100%):** "Abrir Moby", "Enviar orçamento", "Finalizar" e "Pausar" aparecem direto no atendimento. O primeiro ensaio nessa máquina parou por isso, sem gravar. O `comum.ps1` agora aceita os dois formatos: com os três pontinhos usa o menu; sem eles exige um só "Abrir Moby" e um só "Pausar". "Finalizar" nunca é acionado. Testado só em telas de mentira (`pwsh testes/testar-barra.ps1`); falta provar na máquina. `medir-crm.ps1` só lê e mostra as medidas dos botões.
+
+**Ensaio em pedido vazio (30/12/2026):** sem fórmula no pedido, "Encaminhar CRM" fica apagado no MobyPharma. A equipe sai pelo Cancelar (Ricardo, 30/12, 9h20). `liberar.ps1 <pedido> -Ensaio`, chamado pelo `ciclo.ps1` só no ensaio, faz isso quando o robô não gravou nada no pedido, e aceita o CRM que já voltou sozinho para a lista. Pergunta na tela: para. Testado só em telas de mentira (`testes/testar-volta.ps1`).
