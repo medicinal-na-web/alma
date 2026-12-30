@@ -60,14 +60,17 @@ Montar e testar a parte acima, trocar `robos` pelo usuário próprio do robô, a
 
 Atendimento 10719110, com o ok do Ricardo: orçamento 246992, CPF, link, pagamento e requisição única no banco, retirada 04/01/2027 16:00. A janela da data foi terminada à mão (correção em `robo-repeticao/LEIA.md`). O funcionário 3092 resolveu o link que não saía em 28/12. Depois do teste tudo foi travado de novo (`PODE_ENVIAR` vazio, `PODE_MUDAR = false`, pedido `'0'`).
 
-## Finalização (pedido do Ricardo em 30/12, 10h27): PRÉVIA, não montada no n8n
+## Finalização (Ricardo, 30/12, 10h27, 10h44 e 10h46): PRÉVIA, não montada no n8n
 
 `FINALIZA = false` em `contexto.js`. Com `true`:
 
 1. Entrada feita → `neg_final`: espera a requisição aparecer no banco (nó novo `Requisicao no banco`, só SELECT, devolve `achadas`) e o horário de atendimento. Não apareceu em 90 min: vendedor.
-2. Mensagem curta, que não repete valor, entrega nem data (a confirmação do pagamento já disse) e não diz que está pronta → `neg_despedida`.
-3. "Obrigado" ou emoji: um 😊, uma vez. Horário de retirada em loja: regra das 16h. Outro assunto ou arquivo: vendedor, com o nome.
-4. 2 h de atendimento sem resposta: comando `encerrar`. Quem encerra (Giliarde ou a própria Mônica) está em aberto com o Ricardo.
-5. Mais de 23 h desde a última mensagem do cliente: não envia. Vendedor assumiu: para.
+2. Mensagem que agradece, encerra e fica à disposição, sem repetir valor, entrega ou data e sem dizer que está pronta → `neg_despedida`.
+3. Agradecimento, emoji ou figurinha → status Encerrado e um 😊 sozinho. O Ricardo pediu para curtir a mensagem, mas a tela do CRM só recebe curtidas (`tratarReacao`), não tem como enviar. Se o cliente só curtiu, ela não escreve nada.
+4. Dúvida que ela sabe (dia e hora da retirada em loja, horário da loja): responde, até 2 vezes. Outra dúvida: Giliarde. Pedido novo, receita ou outra repetição: vendedor, pela MONA 1, sem apresentação. A repetição não volta ao monarepete porque o link soma o atendimento inteiro, que já tem fórmula paga.
+5. 22 h sem o cliente falar (o Ricardo pediu entre 10 e 23), tenha respondido ou não → Finalizado, sem mensagem. Depois disso, mensagem nova abre atendimento Novo.
+6. Mais de 23 h desde a última mensagem do cliente: não envia. Vendedor assumiu: para.
 
-Falta montar: o nó do banco, `tipo_entrega` na consulta do link e o que executa `encerrar`.
+"Encerrado" é status personalizado (tipo 8): mensagem nova cai no mesmo atendimento.
+
+Falta montar: o nó do banco; `curtida` (campo `Reacao`) e `figurinha` (arquivo webp) na consulta das mensagens; e o que executa `depois` (`status_encerrado`, `status_finalizado`, `transferir_giliarde`, `pedido_mona1`). A entrada na MONA 1 depende do combinado com quem cuida do `a8cS`.

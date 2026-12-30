@@ -9,7 +9,6 @@ const FINALIZA = false; // so liga com o ok do Ricardo (30/12)
 // Horario de atendimento em Brasilia: seg a sex 8 as 19h, sabado 8 as 12h, fechado domingo e feriado.
 const FERIADO = ['2027-01-01'];
 const aberta = d => { const l = new Date(d.getTime() - 3 * 36e5), s = l.getUTCDay(), h = l.getUTCHours(); return s > 0 && !FERIADO.includes(l.toISOString().slice(0, 10)) && h >= 8 && h < (s === 6 ? 12 : 19); };
-const uteis = desde => { let n = 0; for (let t = new Date(desde).getTime() + 6e4; t <= Date.now() && n < 120; t += 6e4) if (aberta(new Date(t))) n++; return n; }; // minutos de atendimento, ate 120
 const maior = Math.max(est.fila_ate || 0, ...fila.map(l => l.id));
 
 if (!/^neg_/.test(etapa)) { // esperava o robo
@@ -44,9 +43,15 @@ if (etapa === 'neg_final') { // so avisa o cliente com a requisicao no banco e n
   if (!achou) return minutos > 90 ? sai('requisicao_nao_apareceu') : [];
   return aberta(new Date()) ? sai('requisicao_no_banco', { janela_fechada: Date.now() - new Date(fim || 0).getTime() > 23 * 36e5 }) : [];
 }
-if (etapa === 'neg_despedida') {
+if (etapa === 'neg_despedida' || etapa === 'neg_encerrado') {
   const novas = msgs.filter(m => new Date(m.em) > new Date(est.ultimo || ult.createdAt));
-  if (novas.length) { if (!novas.every(m => m.assentou === true)) return []; const texto = novas.map(m => String(m.texto || '').trim()).filter(Boolean).join('\n').slice(0, 500); return aberta(new Date()) ? sai('mensagem', { texto_cliente: texto, anexo: novas.some(m => m.anexo === true) || !texto, tipo_entrega: ($('Link do pedido').first().json || {}).tipo_entrega || '' }) : []; }
-  return uteis(ult.createdAt) >= 120 ? sai('sem_resposta') : [];
+  if (novas.length) {
+    if (!novas.every(m => m.assentou === true) || !aberta(new Date())) return []; // fora do horario responde as 8h
+    const texto = novas.map(m => String(m.texto || '').trim()).filter(Boolean).join('\n').slice(0, 500), figura = m => m.figurinha === true || m.curtida === true; // figurinha = arquivo webp; curtida = campo Reacao
+    return sai('mensagem', { texto_cliente: texto, anexo: novas.some(m => m.anexo === true && !figura(m)), retirada_dia: est.retirada_dia || '', so_figura: !texto && novas.every(figura), so_curtida: !texto && novas.every(m => m.curtida === true) });
+  }
+  // Ricardo: Finalizado de 10 a 23 h depois da ultima interacao. Fica em 22 h, para quem voltar a falar ainda cair neste atendimento e ir ao Giliarde.
+  const ultima = Math.max(new Date(ult.createdAt).getTime(), new Date(est.ultimo || 0).getTime());
+  return Date.now() - ultima >= 22 * 36e5 ? sai('sem_resposta') : [];
 }
 return [];
