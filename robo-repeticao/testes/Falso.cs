@@ -22,6 +22,17 @@ class Grade : Control {
         L("MENU " + r + " em " + linhas[sel][0]); if (cen == "escolhaaviso") aviso(); if (cen != "escolhanaomuda") linhas[sel][1] = new[] { "", "Disponível", "Indisponível", "Cancelado", "Não Trabalha" }[r];
     }
 }
+// Campo com o nome de classe da tela real de 30/12 (InfoPower): um EDIT registrado com outro nome.
+class Picker : TextBox {
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    struct WC { public uint style; public IntPtr proc; public int cx, wx; public IntPtr inst, icon, cursor, fundo; public IntPtr menu; public IntPtr nome; }
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool GetClassInfoW(IntPtr i, string n, out WC w);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern ushort RegisterClassW(ref WC w);
+    static bool feito;
+    protected override CreateParams CreateParams { get {
+        if (!feito) { WC w; GetClassInfoW(IntPtr.Zero, "EDIT", out w); w.style |= 0x4000; w.nome = System.Runtime.InteropServices.Marshal.StringToHGlobalUni("TwwDBDateTimePicker"); RegisterClassW(ref w); feito = true; }
+        var c = base.CreateParams; c.ClassName = "TwwDBDateTimePicker"; return c; } }
+}
 class Falso {
     static string cen, log; static Form moby, orc, fundo; static Button bok, bca; static TextBox contem, volume, potes; static CheckBox cxQsp; static int vez = 0;
     static bool Cap { get { return cen == "capsula" || cen == "avisovolume" || cen == "mexeucontem" || cen == "semcaixas" || cen == "real" || cen == "recalcula" || cen == "contemestranho" || cen == "telanocampo"; } }
@@ -31,7 +42,7 @@ class Falso {
     static void L(string s) { File.AppendAllText(log, s + "\n"); }
     static Form J(string t, int w, int h) { return new Form { Text = t, Width = w, Height = h, StartPosition = FormStartPosition.CenterScreen }; }
     static Button B(Form f, string t, int x, int y, EventHandler e) { var b = new Button { Text = t, Left = x, Top = y, Width = 150 }; if (e != null) b.Click += e; f.Controls.Add(b); return b; }
-    static TextBox E(Control f, string t, int x, int y, bool on) { var b = new TextBox { Text = t, Left = x, Top = y, Width = 60, Enabled = on }; f.Controls.Add(b); return b; }
+    static bool pk = false; static TextBox E(Control f, string t, int x, int y, bool on) { var b = (pk ? new Picker() : new TextBox()); b.Text = t; b.Left = x; b.Top = y; b.Width = 60; b.Enabled = on; f.Controls.Add(b); return b; }
     static string D(string titulo, string texto, params string[] bs) {
         string r = "X"; var f = J(titulo, 420, 220); if (titulo == "Atenção" && cen != "outraatencao") f.Paint += (o, e) => e.Graphics.DrawString(texto, f.Font, Brushes.Black, 5, 5); // como no sistema real: texto desenhado, ilegivel para o robo
         else f.Controls.Add(new TextBox { Text = texto, Multiline = true, ReadOnly = true, Width = 300, Height = 60 });
@@ -67,7 +78,7 @@ class Falso {
             if (D("Confirmação", "Dados Corretos?", "&Sim", "&Não") != "Sim") return;
             L("COMECOU"); D("Componente", "", "&Sim", "&Não", "Cancelar"); D("Volume-Base 20,00 G", "20,00", "&Ok", "&Cancelar"); D("Embalagem", "536", "&Ok", "&Cancelar"); D("Condições de Pagamento", "", "&OK", "&Cancelar");
             var p = J("Acréscimo e Desconto", 420, 300); E(p, "R$1200,00", 200, 5, false).Width = 90; E(p, cen == "aprovapreco" ? "R$1100,00" : "R$1200,00", 200, 120, false).Width = 90; B(p, "&OK", 5, 180, delegate { p.Close(); }); B(p, "&Cancelar", 200, 180, null); p.ShowDialog();
-            var t = J("Retirada", 420, 220); var d = Mascara(t, "25/12/2026", 5); var h = Mascara(t, "12:22", 40); string data = d.Text, hora = h.Text; // o valor so vale ao sair do campo
+            var t = J("Retirada", 420, 220); pk = cen.StartsWith("aprovapicker"); var d = Mascara(t, "25/12/2026", 5); var h = Mascara(t, "12:22", 40); if (pk) { E(t, "", 300, 5, true).Visible = false; E(t, "", 300, 40, true).Visible = false; L("CLASSE"); } pk = false; string data = d.Text, hora = h.Text; // o valor so vale ao sair do campo
             d.Leave += delegate { data = d.Text; if (cen == "aprovadatarecusada") D("Atenção!", "Data de retirada deve ser maior ou igual a data de entrada!", "OK"); }; h.Leave += delegate { hora = h.Text; };
             B(t, "&OK", 5, 100, delegate { t.Close(); }); B(t, "&Cancelar", 200, 100, null); t.FormClosing += delegate { L("RETIRADA=" + data + " " + hora); }; t.ShowDialog();
             if (cen == "aprovacapacidade") D("Atenção!", "Capacidade de entrega em 01/02/2027 (Segunda) esgotada! Continua?", "&Sim", "&Não");
@@ -78,7 +89,7 @@ class Falso {
         r.FormClosing += (o, e) => { e.Cancel = dentro; }; r.ShowDialog();
     }
     static TextBox Mascara(Form f, string t, int y) { // digita por cima, pulando a barra, como o campo real
-        var b = E(f, t, 100, y, true); b.Width = 90;
+        var b = E(f, t, 100, y, true); b.Width = 90; if (cen == "aprovapickersolto") return b; // sem mascara: o que se digita entra no meio
         b.KeyPress += (o, e) => { e.Handled = true; if (!char.IsDigit(e.KeyChar)) return; int i = b.SelectionStart; while (i < b.Text.Length && !char.IsDigit(b.Text[i])) i++; if (i >= b.Text.Length) return; b.Text = b.Text.Substring(0, i) + e.KeyChar + b.Text.Substring(i + 1); b.SelectionStart = i + 1; };
         return b; }
     static void Nova() {

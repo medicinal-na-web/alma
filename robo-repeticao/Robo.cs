@@ -724,6 +724,12 @@ public class Robo
         try { SetFocus(campo.H); } finally { AttachThreadInput(meu, dele, false); }
         Enviar(campo.H, 0x100, new IntPtr(0x24), new IntPtr(1), 2, 3000, out r); // Home
         foreach (char c in valor) if (char.IsDigit(c)) { Enviar(campo.H, WM_CHAR, new IntPtr(c), new IntPtr(1), 2, 3000, out r); Thread.Sleep(60); }
+        if (Texto(campo.H).Trim() != valor) // campo sem mascara: seleciona tudo e escreve com as barras. Ainda sem sair, para nada valer errado.
+        {
+            Enviar(campo.H, EM_SETSEL, IntPtr.Zero, new IntPtr(-1), 2, 3000, out r);
+            foreach (char c in valor) { Enviar(campo.H, WM_CHAR, new IntPtr(c), new IntPtr(1), 2, 3000, out r); Thread.Sleep(60); }
+        }
+        string antes = Texto(campo.H).Trim(); if (antes != valor) throw new ParadaException("Escrevi " + valor + " na retirada e a tela mostra \"" + antes + "\". Nao sai do campo.");
         Postar(campo.H, 0x100, new IntPtr(9), new IntPtr(1)); Thread.Sleep(cfg.PausaMs);
         Espera(delegate { return Frente() != null; }, "a janela Retirada depois de escrever " + valor);
         var f = Frente(); if (f == null || f.H != j.H) throw new ParadaException("Apareceu uma tela ao escrever " + valor + " na retirada: " + Descreve(f));
@@ -731,11 +737,19 @@ public class Robo
         string lido = Texto(campo.H).Trim(); if (lido != valor) throw new ParadaException("Escrevi " + valor + " na retirada e a tela mostra \"" + lido + "\".");
     }
 
+    // Na tela de verdade (SRV-MED-ROBO, 30/12) a data e a hora sao TwwDBDateTimePicker, sem "edit" no nome. So a janela Retirada aceita essa classe.
+    static List<Controle> CamposRetirada(Janela j, string formato)
+    {
+        var l = Controles(j.H).FindAll(delegate(Controle c) { return c.Habilitado && (c.EhCampo || c.Classe.IndexOf("DateTimePicker", StringComparison.OrdinalIgnoreCase) >= 0) && Regex.IsMatch(c.Texto.Trim(), formato); });
+        l.RemoveAll(delegate(Controle c) { return Controles(c.H).Exists(delegate(Controle f) { return l.Exists(delegate(Controle g) { return g.H == f.H; }); }); }); // campo dentro do outro: fica o de dentro
+        return l;
+    }
+
     void MarcaRetirada(Janela j, DateTime quando)
     {
         string data = quando.ToString("dd'/'MM'/'yyyy"), hora = quando.ToString("HH':'mm");
-        var d = Campos(j.H, true).FindAll(delegate(Controle c) { return Regex.IsMatch(c.Texto.Trim(), @"^\d\d/\d\d/\d{4}$"); });
-        var h = Campos(j.H, true).FindAll(delegate(Controle c) { return Regex.IsMatch(c.Texto.Trim(), @"^\d\d:\d\d$"); });
+        var d = CamposRetirada(j, @"^\d\d/\d\d/\d{4}$");
+        var h = CamposRetirada(j, @"^\d\d:\d\d$");
         if (d.Count != 1 || h.Count != 1) throw new ParadaException("Nao achei a data e a hora na janela Retirada.");
         EscreveMascara(j, d[0], data); EscreveMascara(j, h[0], hora);
         if (Texto(d[0].H).Trim() != data || Texto(h[0].H).Trim() != hora) throw new ParadaException("A retirada nao ficou " + data + " " + hora + ".");

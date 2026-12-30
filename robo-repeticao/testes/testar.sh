@@ -111,6 +111,8 @@ caso aprovavale aprova aprovarvalendo 246258 1200 0 "RETIRADA=$D 16:00" 'PAREI|A
 caso aprovaregistra aprova aprovarvalendo 246258 1200 0 '246258;0;APROVADO;246258;' 'PAREI|Componente=N'
 caso aprovanaoqsp aprovanaoqsp aprovarvalendo 246258 1200 0 'Componente=N' 'PAREI'
 caso aprovaunico aprovaunico aprovarvalendo 246258 1200 0 'APROVADO;' 'PAREI'
+caso aprovapicker aprovapicker aprovarvalendo 246258 1200 0 "RETIRADA=$D 16:00" 'PAREI|Atenção!=Incluir|Pesagem=Sim|Requisição=Sim'
+caso aprovapickersolto aprovapickersolto aprovarvalendo 246258 1200 0 "RETIRADA=$D 16:00" 'PAREI|Atenção!=Incluir|Pesagem=Sim|Requisição=Sim'
 caso aprovafundo aprovafundo aprovarvalendo 246258 1200 0 "RETIRADA=$D 16:00" 'PAREI|Atenção!=Incluir|Pesagem=Sim|Requisição=Sim'
 caso aprovafundoensaio aprovafundo aprovar 246258 1200 0 'DESCARTOU' 'COMECOU|PAREI|APROVADO;'
 caso aprovacapacidade aprovacapacidade aprovarvalendo 246258 1200 0 'CAPACIDADE DE ENTREGA: segui' 'PAREI|Atenção!=N'
