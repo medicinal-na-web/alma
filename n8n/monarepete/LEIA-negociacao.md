@@ -6,7 +6,7 @@ Pedidos do Ricardo em 28/12/2026 (16h24, 16h25, 16h58 e 16h59). É a continuaç�
 2. Cliente confirma: lê o cadastro e pergunta se o CPF termina em XX.
 3. Cliente confirma: Pagamento 1. O Pipão gera e manda o link (W9 a cada 5 min, W13 a cada minuto).
 4. Link pago, com valor igual ao do orçamento: calcula a retirada e põe na fila do robô a linha `aprovar`.
-5. O robô deu entrada: a Mônica avisa o cliente.
+5. O robô deu entrada: hoje a Mônica não escreve nada (o cliente recebe só a confirmação automática do pagamento). A finalização abaixo é prévia.
 
 Desconto: no 1º pedido, diz que já está mantendo o valor da última negociação; insistiu, vendedor. Vão ao vendedor: CPF que não confere ou não cadastrado (sem dizer que está errado), forma de pagamento, valor contestado, mudança, dúvida, arquivo, desistência, mais de uma opção de quantidade, valor pago diferente, sem data de retirada, link que não sai em 30 min, robô parado.
 
@@ -55,3 +55,19 @@ Conferir no primeiro teste real: se o dono muda sozinho quando o link é gerado 
 ## Falta antes de clientes
 
 Montar e testar a parte acima, trocar `robos` pelo usuário próprio do robô, avisar alguém quando a passagem falhar (hoje só anota `PASSAGEM_FALHOU`), validação da farmacêutica.
+
+## Ciclo real de 30/12/2026
+
+Atendimento 10719110, com o ok do Ricardo: orçamento 246992, CPF, link, pagamento e requisição única no banco, retirada 04/01/2027 16:00. A janela da data foi terminada à mão (correção em `robo-repeticao/LEIA.md`). O funcionário 3092 resolveu o link que não saía em 28/12. Depois do teste tudo foi travado de novo (`PODE_ENVIAR` vazio, `PODE_MUDAR = false`, pedido `'0'`).
+
+## Finalização (pedido do Ricardo em 30/12, 10h27): PRÉVIA, não montada no n8n
+
+`FINALIZA = false` em `contexto.js`. Com `true`:
+
+1. Entrada feita → `neg_final`: espera a requisição aparecer no banco (nó novo `Requisicao no banco`, só SELECT, devolve `achadas`) e o horário de atendimento. Não apareceu em 90 min: vendedor.
+2. Mensagem curta, que não repete valor, entrega nem data (a confirmação do pagamento já disse) e não diz que está pronta → `neg_despedida`.
+3. "Obrigado" ou emoji: um 😊, uma vez. Horário de retirada em loja: regra das 16h. Outro assunto ou arquivo: vendedor, com o nome.
+4. 2 h de atendimento sem resposta: comando `encerrar`. Quem encerra (Giliarde ou a própria Mônica) está em aberto com o Ricardo.
+5. Mais de 23 h desde a última mensagem do cliente: não envia. Vendedor assumiu: para.
+
+Falta montar: o nó do banco, `tipo_entrega` na consulta do link e o que executa `encerrar`.

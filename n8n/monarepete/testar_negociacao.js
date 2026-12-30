@@ -1,6 +1,9 @@
 // Simula o ramo inteiro da negociacao (nos do 11GINMqRgcHeT2t9), com tabela, fila, CPF, link e robo de mentira. Nao envia nada.
+const RD = Date; let desl = RD.parse('2026-12-30T13:00:00Z') - RD.now(); // relogio de mentira: quarta, 30/12, 10h
+globalThis.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(Date.now()); } static now() { return RD.now() + desl; } };
+const relogio = iso => { desl = RD.parse(iso) - RD.now(); };
 const fs = require('fs'), assert = require('assert'), ler = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
-const cod = { nego: ler('esta_negociando.js'), ctx: ler('contexto.js'), dec: ler('negocia.js') + '\n' + ler('decide_fim.js'), exe: ler('executa_negociacao.js'), av: ler('avisou.js') };
+const cod = { nego: ler('esta_negociando.js'), ctx: ler('contexto.js').replace('FINALIZA = false', 'FINALIZA = globalThis.fim'), dec: ler('negocia.js') + '\n' + ler('decide_fim.js'), exe: ler('executa_negociacao.js'), av: ler('avisou.js') };
 const no = (c, inp, refs) => new Function('$input', '$', 'module', c)({ first: () => ({ json: inp[0] }), all: () => inp.map(json => ({ json })) }, n => { const v = refs[n] || []; if (n === 'Quem esta com o atendimento' && !v.length) throw Error('nao executado'); return { all: (b, k) => (k ? [] : v).map(json => ({ json })), first: () => ({ json: v[0] }) }; }, undefined).map(i => i.json);
 function mundo(o = {}) {
   const m = { tab: [], fila: [], msgs: [{ de: '5544900002303', em: new Date(Date.now() - 60000).toISOString(), assentou: true, texto: 'quero repetir', anexo: false }], link: {}, env: [], pag: 0, id: 0, cpf: { ok: true, finais: '07' }, pagOk: true, agenda: { ok: true, data: '2026-12-30', hora: '16:00' }, eq: { passo: 'conferir', ok: true, humano: false, dono: 'r', vendedor_id: 'u2', vendedor_nome: 'Camila Camurci', vendedor_mostra: 'Camila' }, conf: 0, passou: [], ...o };
@@ -8,7 +11,7 @@ function mundo(o = {}) {
   m.robo = (l, x = {}) => m.fila.push({ id: ++m.id, pedido: '10718046', requisicao: '101', serie: '0', capsulas: '', potes: '', modo: 'enviar', status: 'FEITO', motivo: 'Terminou no modo enviar. Mensagem: ENTREGUE.', cliente: '53', orcamento: '246', preco: '135.00', precopago: '135.00', ...l, ...x });
   m.diz = (texto, x = {}) => { m.t = (m.t || Date.now() + 1000) + 60000; m.msgs.push({ de: '5544900002303', em: new Date(m.t).toISOString(), assentou: true, texto, anexo: false, ...x }); };
   m.passo = () => {
-    const R = { 'Etapa da negociacao': m.tab.length ? m.tab : [{}], 'Fila do pedido': m.fila.length ? m.fila : [{}], 'Mensagens da negociacao': m.msgs.length ? m.msgs : [{}], 'Link do pedido': [m.link] };
+    const R = { 'Etapa da negociacao': m.tab.length ? m.tab : [{}], 'Fila do pedido': m.fila.length ? m.fila : [{}], 'Mensagens da negociacao': m.msgs.length ? m.msgs : [{}], 'Link do pedido': [m.link], 'Requisicao no banco': [m.banco || { achadas: 0 }] };
     R['Esta negociando?'] = no(cod.nego, [{}], R); if (!R['Esta negociando?'].length) return null;
     R['Monta contexto'] = no(cod.ctx, [{}], R); if (!R['Monta contexto'].length) return null;
     let ent = R['Monta contexto'], v = 0;
@@ -22,6 +25,7 @@ function mundo(o = {}) {
       const ex = no(cod.exe, [l], R); if (!ex.length) return l;
       if (ex[0].fazer === 'pagamento_1') { ent = sub(ex[0]); continue; }
       if (ex[0].fazer === 'aprovar') { ex.forEach(x => m.fila.push({ id: ++m.id, ...x, modo: 'aprovar', status: 'PRONTO' })); return l; }
+      if (ex[0].fazer === 'encerrar') return l;
       if (ex[0].fazer === 'passar') { m.passou.push(ex[0]); return l; }
       m.env.push(ex[0].mobi_corpo.texto); R['O que fazer'] = ex; m.passou.push(...no(cod.av, [{ statusCode: m.http || 200 }], R)); return l;
     }
@@ -64,4 +68,17 @@ ok('nao consulta sem ter o que fazer', () => { const m = mundo(); ate(m, 'link')
 ok('passa ao vendedor com o nome, depois de avisar', () => { const m = mundo(); ate(m, 'confere'); m.diz('quero mudar a dose'); m.passo(); assert(/Camila/.test(m.env.at(-1))); assert.equal(m.passou.length, 1); assert.equal(m.passou[0].vendedor_id, 'u2'); assert.equal(m.passou[0].dono, 'r'); });
 ok('mensagem nao saiu: nao transfere', () => { const m = mundo(); ate(m, 'confere'); m.http = 500; m.diz('quero mudar a dose'); m.passo(); assert.equal(m.passou.length, 0); });
 ok('avisar vendedor transfere sem mensagem', () => { const m = mundo(); ate(m, 'link'); const n = m.env.length; m.link = { situacao: 'paga', valor_produtos: '100.00' }; m.passo(); assert.equal(m.env.length, n); assert.equal(m.passou.length, 1); assert(m.passou[0].pago); });
+// Finalizacao (Ricardo, 30/12). Desligada, nada muda; ligada, espera o banco e o horario.
+const entrou = (inicio = '2026-12-30T13:00:00Z') => { relogio(inicio); const m = mundo(); ate(m, 'pago'); m.link = { situacao: 'paga', valor_produtos: '135.00', tipo_entrega: 'retirada' }; m.passo(); const a = m.fila.find(l => l.modo === 'aprovar'); a.status = 'FEITO'; a.motivo = 'ENTRADA: 1 de 1 aprovado(s).'; m.passo(); return m; };
+const fechou = m => { m.banco = { achadas: 1 }; return m.passo(); };
+globalThis.fim = true;
+ok('finaliza so com a requisicao no banco', () => { const m = entrou(), n0 = m.env.length; assert.equal(m.tab.at(-1).etapa_depois, 'neg_final'); assert.equal(m.passo(), null); assert.equal(fechou(m).acao, 'finalizar'); assert.equal(m.env.length, n0 + 1); assert(!/pront[ao]\b|retir|pagamento/i.test(m.env.at(-1).replace('Prontinho', ''))); assert.equal(m.passo(), null); });
+ok('banco nao mostra em 90 min: vendedor', () => { const m = entrou(), n0 = m.env.length; relogio('2026-12-30T14:45:00Z'); assert.equal(m.passo().motivo, 'requisicao_nao_apareceu_no_banco'); assert.equal(m.env.length, n0); });
+ok('fora do horario espera as 8h', () => { const m = entrou('2026-12-30T21:50:00Z'); relogio('2026-12-30T22:10:00Z'); assert.equal(fechou(m), null); relogio('2026-12-31T11:01:00Z'); assert.equal(fechou(m).acao, 'finalizar'); });
+ok('janela de 24 h fechada: nao envia', () => { const m = entrou('2026-12-31T21:50:00Z'), n0 = m.env.length; relogio('2027-01-01T14:00:00Z'); assert.equal(fechou(m), null); relogio('2027-01-02T11:05:00Z'); assert.equal(fechou(m).motivo, 'janela_de_24h_fechada'); assert.equal(m.env.length, n0); });
+for (const [t, acao] of [['obrigado', 'so_emoji'], ['Muito obrigada, Mônica!', 'so_emoji'], ['👍', 'so_emoji'], ['❤️', 'so_emoji'], ['que horas posso retirar?', 'responder_retirada'], ['já está pronta?', 'vendedor'], ['quero repetir outra fórmula', 'vendedor'], ['posso buscar hoje que horas?', 'vendedor'], ['obrigado, mas errei o endereço', 'vendedor']])
+  ok('depois da finalizacao: ' + t, () => { const m = entrou(); fechou(m); m.diz(t); const l0 = m.passo(); assert.equal(l0 && l0.acao, acao, t + ' -> ' + (l0 && l0.acao)); if (acao === 'so_emoji') { assert.equal(m.env.at(-1), '😊'); const n1 = m.env.length; m.diz('valeu'); m.passo(); assert.equal(m.env.length, n1); } });
+ok('2 h de atendimento sem resposta encerra', () => { const m = entrou(); fechou(m); relogio('2026-12-30T14:50:00Z'); assert.equal(m.passo(), null); relogio('2026-12-30T15:05:00Z'); const l = m.passo(); assert.equal(l.acao, 'encerrar'); assert.equal(m.passo(), null); });
+ok('vendedor assumiu: nao finaliza', () => { const m = entrou(), n0 = m.env.length; m.eq = { ...m.eq, humano: true }; fechou(m); assert.equal(m.env.length, n0); assert.equal(m.tab.at(-1).etapa_depois, 'fim'); });
+globalThis.fim = false;
 console.log(n + ' conversas inteiras certas');

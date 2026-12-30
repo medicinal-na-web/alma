@@ -5,6 +5,11 @@ const est = JSON.parse(ult.candidatos_depois || '{}'), fila = $('Fila do pedido'
 const msgs = $('Mensagens da negociacao').all().map(i => i.json).filter(m => m.em).sort((a, b) => new Date(a.em) - new Date(b.em));
 const minutos = (Date.now() - new Date(ult.createdAt).getTime()) / 60000, fim = msgs.length ? msgs[msgs.length - 1].em : est.ultimo;
 const sai = (evento, o = {}) => [{ json: { ctx: { ...est, pedido: PEDIDO, telefone: TELEFONE, de: msgs.length ? String(msgs[msgs.length - 1].de).replace(/\D/g, '') : '', vendedor: VENDEDOR, etapa, evento, ultimo: fim, ...o } } }];
+const FINALIZA = false; // so liga com o ok do Ricardo (30/12)
+// Horario de atendimento em Brasilia: seg a sex 8 as 19h, sabado 8 as 12h, fechado domingo e feriado.
+const FERIADO = ['2027-01-01'];
+const aberta = d => { const l = new Date(d.getTime() - 3 * 36e5), s = l.getUTCDay(), h = l.getUTCHours(); return s > 0 && !FERIADO.includes(l.toISOString().slice(0, 10)) && h >= 8 && h < (s === 6 ? 12 : 19); };
+const uteis = desde => { let n = 0; for (let t = new Date(desde).getTime() + 6e4; t <= Date.now() && n < 120; t += 6e4) if (aberta(new Date(t))) n++; return n; }; // minutos de atendimento, ate 120
 const maior = Math.max(est.fila_ate || 0, ...fila.map(l => l.id));
 
 if (!/^neg_/.test(etapa)) { // esperava o robo
@@ -32,6 +37,16 @@ if (etapa === 'neg_link') {
 if (etapa === 'neg_entrada') {
   const e = fila.filter(l => l.modo === 'aprovar' && l.id > (est.fila_ate || 0));
   if (e.some(l => ['PAROU', 'VENDEDOR'].includes(l.status)) || (!e.length && minutos > 5)) return sai('entrada_feita', { ok: false, fila_ate: maior });
-  return e.length && e.every(l => l.status === 'FEITO' && /^ENTRADA: /.test(l.motivo || '')) ? sai('entrada_feita', { ok: true, fila_ate: maior }) : [];
+  return e.length && e.every(l => l.status === 'FEITO' && /^ENTRADA: /.test(l.motivo || '')) ? sai('entrada_feita', { ok: true, finaliza: FINALIZA, fila_ate: maior }) : [];
+}
+if (etapa === 'neg_final') { // so avisa o cliente com a requisicao no banco e no horario de atendimento
+  const b = $('Requisicao no banco').first().json || {}, achou = Number(b.achadas) >= (est.orcamentos || []).length && (est.orcamentos || []).length > 0;
+  if (!achou) return minutos > 90 ? sai('requisicao_nao_apareceu') : [];
+  return aberta(new Date()) ? sai('requisicao_no_banco', { janela_fechada: Date.now() - new Date(fim || 0).getTime() > 23 * 36e5 }) : [];
+}
+if (etapa === 'neg_despedida') {
+  const novas = msgs.filter(m => new Date(m.em) > new Date(est.ultimo || ult.createdAt));
+  if (novas.length) { if (!novas.every(m => m.assentou === true)) return []; const texto = novas.map(m => String(m.texto || '').trim()).filter(Boolean).join('\n').slice(0, 500); return aberta(new Date()) ? sai('mensagem', { texto_cliente: texto, anexo: novas.some(m => m.anexo === true) || !texto, tipo_entrega: ($('Link do pedido').first().json || {}).tipo_entrega || '' }) : []; }
+  return uteis(ult.createdAt) >= 120 ? sai('sem_resposta') : [];
 }
 return [];

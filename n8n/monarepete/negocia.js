@@ -27,6 +27,12 @@ const T = {
   cpf: [f => `Que bom! Pra enviar o link com segurança, só preciso confirmar o seu cadastro: o CPF termina em *${f}*?`, f => `Perfeito! Antes do link, uma confirmação de segurança: os dois últimos números do seu CPF são *${f}*?`],
   cpfDeNovo: [f => `É só pra confirmar que o link vai no cadastro certo 😊 Os dois últimos números do seu CPF são *${f}*?`],
   link: ['Obrigada! Já estou preparando o seu link de pagamento e ele chega por aqui 😊', 'Tudo certo, obrigada! O seu link de pagamento chega aqui mesmo, em alguns minutos 😊'],
+  // Finalizacao (Ricardo, 30/12 10h27). A confirmacao do pagamento ja disse valor, entrega e data: nao repete. Nunca diz pronta.
+  final: [
+    'Prontinho! A sua fórmula já está registrada aqui com a gente 😊\n\nSe tiver algo mais em que eu possa te ajudar, é só me chamar por aqui.',
+    'Tudo certo por aqui: a sua fórmula já foi registrada 😊\n\nSe surgir algo em que eu possa te ajudar, me chama por aqui.',
+    'Já deixei a sua fórmula registrada com a gente 😊\n\nQuando quiser, é só me chamar por aqui que eu te ajudo.'],
+  retirada: ['A retirada é a partir das 16h do dia agendado, que está na confirmação do pagamento aqui em cima 😊'],
   vend: { // sempre diz o nome de quem segue; nunca diz que o CPF esta errado
     cpf: [v => `Obrigada por me avisar! Quem segue com você agora é ${v}, pra acertar o seu cadastro e te enviar o link 😊`],
     semCpf: [v => `Que bom que está tudo certo! Quem segue com você agora é ${v}, pra completar o seu cadastro e te enviar o link de pagamento 😊`],
@@ -46,6 +52,7 @@ const NAO = /\b(nao|n|negativo|incorreto)\b/;
 const SIM = /\b(sim|s|isso|exato|exatamente|correto|corretissimo|certo|certinho|confirm\w*|confere|conferi|conferido|pode|perfeito|ok|okay|blz|beleza|positivo|fechado|aprovad[ao]|aprovo|manda|envia|quero|vamos|bora|claro|show|otimo|uhum|aham|de acordo)\b/;
 // So estas palavras podem acompanhar o sim. Sobrou outra coisa = nao e um sim limpo.
 const LIVRES = new Set('sim s isso mesmo exato exatamente correto corretissimo certo certa certinho certinha confirmo confirmado confirmada confirma confirmar confere conferi conferido conferida pode perfeito perfeita ok okay blz beleza positivo fechado aprovado aprovada aprovo manda mandar envia enviar quero vamos bora claro show otimo uhum aham acordo de do da o a os as e eu esta estao ta tudo ja ser sendo seguir prosseguir continuar fazer gerar preparar link pagamento pagar por favor pfv pra para mim me meu minha orcamento formula valor doses dose quantidade com que esse essa este obrigado obrigada brigada bom boa dia tarde noite oi ola termina terminam final finais em sao os dois ultimos numeros digitos cpf nesse valeu ai la aqui bem entao entendi joia ne'.split(' '));
+const GRATO = new Set('obrigado obrigada obg obgd brigado brigada valeu vlw grato grata gratidao agradeco muito muita mt mto voce vc voces vcs por pela pelo tudo atencao ajuda monica bom boa dia tarde noite ate mais tchau abraco abracos beijo beijos maravilha legal feliz ano novo a e o'.split(' '));
 const emoji = s => /^[\s👍👌✅🙏😊🙂😀😃😄❤️♥️🏻🏼🏽🏾🏿!.]*(👍|👌|✅)[\s👍👌✅🙏😊🙂😀😃😄❤️♥️🏻🏼🏽🏾🏿!.]*$/u.test(s);
 const palavras = t => t.replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean);
 const simLimpo = (bruto, t, soltos = []) => emoji(bruto) || (SIM.test(t) && !NAO.test(t) && !/\?/.test(t) && palavras(t).every(w => LIVRES.has(w) || soltos.includes(w)));
@@ -82,8 +89,21 @@ function negocia(c) {
     if (!c.agenda || !c.agenda.ok) return avisa('agenda_' + ((c.agenda || {}).motivo || 'nao_lida'));
     return r('dar_entrada', { comando: { tipo: 'aprovar_orcamento', pedido: c.pedido, orcamentos: c.orcamentos, valor: c.total, retirada: c.agenda.data + ' ' + c.agenda.hora }, etapa_depois: 'neg_entrada' });
   }
-  if (ev === 'entrada_feita') return et !== 'neg_entrada' ? calado('evento_fora_de_hora') : c.ok ? r('terminou', { etapa_depois: 'fim' }) : avisa('robo_nao_deu_entrada');
+  if (ev === 'entrada_feita') return et !== 'neg_entrada' ? calado('evento_fora_de_hora') : c.ok ? r('terminou', { etapa_depois: c.finaliza ? 'neg_final' : 'fim' }) : avisa('robo_nao_deu_entrada');
+  // neg_final: espera a requisicao aparecer no banco. neg_despedida: a mensagem saiu; espera o cliente por 2 h do horario de atendimento.
+  if (ev === 'requisicao_no_banco') return et !== 'neg_final' ? calado('evento_fora_de_hora') : c.janela_fechada ? r('encerrar', { motivo: 'janela_de_24h_fechada', comando: { tipo: 'encerrar' }, etapa_depois: 'fim' }) : r('finalizar', { resposta: pick(T.final), etapa_depois: 'neg_despedida', perguntou: 0 });
+  if (ev === 'requisicao_nao_apareceu') return et === 'neg_final' ? avisa('requisicao_nao_apareceu_no_banco') : calado('evento_fora_de_hora');
+  if (ev === 'sem_resposta') return et === 'neg_despedida' ? r('encerrar', { motivo: 'cliente_sem_resposta', comando: { tipo: 'encerrar' }, etapa_depois: 'fim' }) : calado('evento_fora_de_hora');
   if (ev !== 'mensagem') return calado('evento_desconhecido');
+
+  if (et === 'neg_final') return calado('espera_a_requisicao'); // o que ele escrever aqui e lido depois da finalizacao
+  if (et === 'neg_despedida') {
+    if (c.anexo) return vend('mandou_arquivo');
+    if (!t && !bruto.trim()) return calado('sem_texto');
+    if (/^[^\p{L}\p{N}?]+$/u.test(bruto) || (!/\?/.test(t) && !NAO.test(t) && palavras(t).every(w => LIVRES.has(w) || GRATO.has(w)))) return c.respondeu_emoji ? calado('ja_mandou_emoji') : r('so_emoji', { resposta: '😊', respondeu_emoji: true });
+    if (c.tipo_entrega === 'retirada' && /\b(que horas?|horario|a partir de (quando|que))\b/.test(t) && /\b(retir\w*|busc\w*|peg(ar|o))\b/.test(t) && !/\b(pront[ao]|hoje|amanha|antes|outr[ao]|sabado)\b/.test(t) && !c.respondeu_retirada) return r('responder_retirada', { resposta: pick(T.retirada), respondeu_retirada: true });
+    return vend('assunto_depois_da_finalizacao');
+  }
 
   if (et === 'neg_link' || et === 'neg_entrada') return calado('responde_em_pagamento_cuida'); // ja existe o fluxo que responde na fase Pagamento
   if (et === 'neg_cpf_lendo') return calado('lendo_cadastro');
