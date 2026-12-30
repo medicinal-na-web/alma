@@ -22,6 +22,9 @@ function Todos1 { @($AE::RootElement.FindAll('Children', [Windows.Automation.Con
 function Cartoes { @(Todos $crm $CT::Group | Where-Object { $_.Current.ClassName -match '(^| )card-novo-atendimento( |$)' }) }
 function Textos($de) { @(Todos $de $CT::Text | ForEach-Object { "$($_.Current.Name)".Trim() } | Where-Object { $_ }) }
 function Menu3 { @(Todos $crm $CT::Button | Where-Object { !"$($_.Current.Name)".Trim() -and $_.Current.ClassName -match 'mat-mdc-icon-button' -and $_.Current.BoundingRectangle.Width -ge 46 }) }
+# Em algumas maquinas o CRM mostra os botoes direto no atendimento, sem os tres pontinhos (SRV-MED-ROBO, 30/12). Finalizar fica ao lado e nunca e procurado.
+function Direto($nome) { @(Todos $crm $CT::Button | Where-Object { "$($_.Current.Name)".Trim() -cmatch "^$nome$" -and $_.Current.BoundingRectangle.Width -gt 0 }) }
+function TemAberto { [bool]((Menu3).Count -or (Direto 'Pausar').Count) }
 function NovaFormula {
     $m = @(Janela 'MobyPharma'); if ($m.Count -ne 1) { return $null }
     $b = @(Todos $m[0] | Where-Object { $_.Current.Name -replace '&', '' -match '^Nova F.rmula$' })
@@ -47,14 +50,23 @@ function Entrega($lista, [datetime]$desde) { # como ficou a ultima mensagem da c
     if (@($l[$de..$u] | Where-Object { "$($_.ClassName)" -match 'error-message-icon' }).Count) { return 'NAO_ENTREGUE' } # o i vermelho vem antes da hora
     if (@($l[$u..($l.Count - 1)] | Where-Object { "$($_.Name)".Trim() -eq 'done_all' }).Count) { return 'ENTREGUE' } # os dois risquinhos vem depois
 }
-function Aberto($Pedido) { # os tres pontinhos, se o atendimento deste pedido estiver aberto para trabalhar
+function Aberto($Pedido) { # se o atendimento deste pedido estiver aberto para trabalhar: os tres pontinhos ou, sem eles, 'direto' (um Abrir Moby e um Pausar na tela)
     $m = @(Menu3); $k = @(Cartoes) # a setinha de 40 px so existe fora do modo consulta
     $seta = @(Todos $crm $CT::Button | Where-Object { !"$($_.Current.Name)".Trim() -and $_.Current.ClassName -match 'mat-mdc-icon-button' -and [Math]::Abs($_.Current.BoundingRectangle.Width - 40) -lt 3 })
-    if ($m.Count -ne 1 -or $seta.Count -lt 1 -or $k.Count -ne 1) { return $null }
+    $onde = if ($m.Count -eq 1) { $m[0] } elseif (!$m.Count -and (Direto 'Abrir Moby').Count -eq 1 -and (Direto 'Pausar').Count -eq 1) { 'direto' } else { $null }
+    if (!$onde -or $seta.Count -lt 1 -or $k.Count -ne 1) { return $null }
     $t = @(Textos $k[0])
-    if ($t -contains $Pedido -and $k[0].Current.ClassName -match '(^| )em-atendimento( |$)' -and @(Textos $crm | Where-Object { $_ -eq $t[0] }).Count -ge 2) { $m[0] }
+    if ($t -contains $Pedido -and $k[0].Current.ClassName -match '(^| )em-atendimento( |$)' -and @(Textos $crm | Where-Object { $_ -eq $t[0] }).Count -ge 2) { $onde }
 }
-function Escolhe($tres, $nome) { # abre os tres pontinhos e aciona um item pelo nome exato ('.' = letra com acento)
+function Escolhe($tres, $nome, [scriptblock]$apareceu) { # abre os tres pontinhos e aciona um item pelo nome exato ('.' = letra com acento)
+    if ($tres -is [string]) { # botoes direto na tela. So repete o acionamento (a cada 5 s) quando ele apenas abre uma janela e $apareceu diz que ela ainda nao veio
+        if (@('Abrir Moby', 'Enviar or.amento', 'Pausar') -cnotcontains $nome) { throw "Nao aciono $nome." }
+        Aciona (Aguarda "o botao $nome liberado" { $b = @(Direto $nome); if ($b.Count -eq 1 -and $b[0].Current.IsEnabled) { $b[0] } })
+        if (!$apareceu) { return }
+        $script:abriu = Get-Date
+        [void](Aguarda "a janela de $nome" { if (& $apareceu) { return $true }; if (((Get-Date) - $script:abriu).TotalSeconds -gt 5) { $b = @(Direto $nome); if ($b.Count -eq 1 -and $b[0].Current.IsEnabled) { Aciona $b[0] }; $script:abriu = Get-Date } })
+        return
+    }
     # Logo depois de Encaminhar CRM o primeiro acionamento se perde (visto em 25/12). Abrir o menu nao altera nada: repete a cada 5 s ate o menu aparecer.
     $script:abriu = [datetime]::MinValue
     $item = Aguarda "o item $nome" { if (!@(Todos $crm $CT::MenuItem).Count -and ((Get-Date) - $script:abriu).TotalSeconds -gt 5) { Aciona $tres; $script:abriu = Get-Date; Start-Sleep 1 }; $i = @(Todos $crm $CT::MenuItem | Where-Object { "$($_.Current.Name)".Trim() -cmatch "^$nome$" }); if ($i.Count -eq 1) { $i[0] } }

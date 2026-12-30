@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 try {
     $crm = Dono
     $busca = Aguarda 'a pesquisa de atendimentos' { Todos $crm $CT::Edit | Where-Object { $_.Current.Name -like 'Pesquisar por nome do cliente*' } | Select-Object -First 1 }
-    if ((Menu3).Count) { throw 'Ja existe um atendimento aberto no CRM. Volte para a lista antes.' }
+    if (TemAberto) { throw 'Ja existe um atendimento aberto no CRM. Volte para a lista antes.' }
     if ((NovaFormula) -eq $true) { throw 'O MobyPharma ja esta com um pedido aberto. Feche antes.' }
 
     $v = $busca.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern); $busca.SetFocus(); $v.SetValue(''); $v.SetValue($Pedido)

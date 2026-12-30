@@ -22,7 +22,7 @@ try {
     $crm = Dono; $titulo = '^Deseja enviar informa..es ao cliente'
     if (!(Um $CT::Text $titulo)) {
         $tres = Aguarda "o atendimento $Pedido aberto, com total $Total" { $k = @(Cartoes); if ($k.Count -eq 1 -and (Textos $k[0]) -contains $Total) { Aberto $Pedido } }
-        Escolhe $tres 'Enviar or.amento'; Diz 'Abri Enviar orcamento'
+        Escolhe $tres 'Enviar or.amento' { Um $CT::Text $titulo }; Diz 'Abri Enviar orcamento'
         [void](Aguarda 'a tela de envio' { Um $CT::Text $titulo })
     }
     $campo = Aguarda 'o numero do pedido na tela de envio' { Um $CT::Edit '^Pedido' }
