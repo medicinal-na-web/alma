@@ -80,3 +80,5 @@ Montada em 30/12 11h18 com o ok do Ricardo (11h08), só no 10719110. No n8n `FIN
 - O envio (`HmnD…`) recusa atendimento Encerrado. Por isso, se o cliente voltar a falar no Encerrado, o atendimento volta antes para Em Atendimento.
 - "Quem esta com o atendimento" vê troca de dono e Finalizado. Não vê vendedor que só escreveu sem assumir: resolver antes de clientes.
 - Falta: `pedido_mona1` (o subfluxo recusa `passo_desconhecido`; o cliente fica sem resposta). Ao montar a prévia da equipe, juntar os dois passos `conferir`.
+
+Resultado do teste (31/12): despedida entregue em 30/12 11h19. Antes das 22 h outra pessoa assumiu e finalizou o atendimento na tela; a Mônica conferiu às 9h20 e parou sem mudar nada. Finalizar dispara a pesquisa de satisfação do CRM (pela linha 4719). Travado de novo (`PODE_MUDAR = false`). Falta provar: 😊 com Encerrado, Finalizado automático, passagem ao Giliarde.
