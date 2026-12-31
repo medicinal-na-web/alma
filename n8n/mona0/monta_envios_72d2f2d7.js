@@ -1,8 +1,9 @@
 // MONA 0 - REGRA GERAL (Ricardo 31/12 9h15 "sim, ja coloque como regra"): na reabertura depois de periodo fechado, quem escreveu com a loja
-// fechada e ficou com as 24 h vencidas recebe tp_retomada_atendimento_2. TRAVADO (LIGADO=false) ate o Ricardo ver a previa.
+// fechada e ficou com as 24 h vencidas recebe tp_retomada_atendimento_2. LIGADO 31/12 10h (Ricardo: "quero que ja seja automatico pela monica"); so envia a partir de seg 04/01 8h05 (INICIO).
 // Travas: so dia util de atendimento, das 8h05 as 11h59; so com a fila da retomada normal vazia; 1 envio por cliente a cada 7 dias
 // (tabela "ALMA mona0 envios", inclusive recusas); confere no FC (Novo sem dono) no no seguinte; lote de LOTE a cada 15 min.
-const LIGADO = false, LOTE = 20;
+const LIGADO = true, LOTE = 20;
+const INICIO = '2027-01-04'; // nada sai antes da reabertura de 04/01
 const GRUPOS = ['pedido_claro']; // 28/12 8h52: so pedido claro (saudacao, so arquivo e anuncio sem pergunta ficam de fora)
 const SO = []; // lista manual opcional (cliente cifrado); vazia = todos os que passam nas travas
 const MODELO = 'tp_retomada_atendimento_2';
@@ -12,6 +13,7 @@ if (!LIGADO) return [];
 const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date());
 const g = t => (f.find(x => x.type === t) || {}).value;
 const hoje = g('year') + '-' + g('month') + '-' + g('day'), wd = g('weekday'), min = Number(g('hour')) * 60 + Number(g('minute'));
+if (hoje < INICIO) return [];
 if (wd === 'Sun' || wd === 'Sat' || FERIADOS.indexOf(hoje) >= 0) return [];
 if (min < 485 || min >= 720) return [];
 const dig = v => String(v || '').replace(/[^0-9]/g, '');
